@@ -1,0 +1,17 @@
+{
+  "name": "ilevenlabs — AI Voice Studio",
+  "short_name": "ilevenlabs",
+  "description": "Local-first AI voice cloning, design, dubbing, transcription, audiobooks, and sound effects powered by Astro, Rust WASM, and Django.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#06070d",
+  "theme_color": "#6d7cff",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

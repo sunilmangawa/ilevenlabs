@@ -1,0 +1,146 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import GlassIcon from "../components/GlassIcon.astro";
+
+const endpoints = [
+  { method: "GET", path: "/api/health/", desc: "Service health, active engine, and studio stats." },
+  { method: "GET", path: "/api/voices/", desc: "List built-in, cloned, and designed voice profiles." },
+  { method: "POST", path: "/api/voices/clone/", desc: "Instant Voice Cloning (multipart audio + consent check)." },
+  { method: "POST", path: "/api/voices/design/", desc: "Create a parametric voice profile from vocal sliders." },
+  { method: "POST", path: "/api/generations/", desc: "Synthesize speech WAV with waveform peaks & RMS telemetry." },
+  { method: "POST", path: "/api/v1/audio/speech", desc: "OpenAI & VoiceStudio-compatible direct WAV speech endpoint." },
+  { method: "POST", path: "/api/dubbing/", desc: "Create multilingual dubbing timelines & speaker tracks." },
+  { method: "POST", path: "/api/sfx/", desc: "Synthesize procedural WAV foley and ambient sound effects." },
+  { method: "PATCH", path: "/api/engine-config/", desc: "Switch between Local DSP and remote VoiceStudio FastAPI bridge." },
+];
+---
+
+<BaseLayout
+  title="API & Engine Configuration — ilevenlabs"
+  description="Configure local DSP or connect a remote debpalash/VoiceStudio server using OpenAI-compatible speech endpoints powered by Django REST."
+  path="/api-docs/"
+>
+  <section class="studio-shell">
+    <div class="container">
+      <div style="margin-bottom:24px;">
+        <p class="eyebrow">Developers &amp; Infrastructure</p>
+        <h1 class="section-title" style="margin-bottom:8px;">API &amp; Engine Settings</h1>
+        <p class="section-sub">
+          Point ilevenlabs at a local DSP engine for offline synthesis or bridge to a running
+          <strong>debpalash/VoiceStudio</strong> FastAPI GPU server with zero frontend changes.
+        </p>
+      </div>
+
+      <div class="studio-grid">
+        <div class="glass-panel panel-pad">
+          <div style="display:flex; align-items:center; gap:12px; margin-bottom:14px;">
+            <GlassIcon name="code" tone="indigo" size="md" />
+            <h2 style="margin:0; font-size:1.2rem;">Django REST Endpoints</h2>
+          </div>
+
+          {endpoints.map((ep) => (
+            <div class="endpoint-row">
+              <span class="http-method">{ep.method}</span>
+              <code style="font-family:var(--font-mono); font-size:0.86rem; font-weight:700;">{ep.path}</code>
+              <span class="meta-sm" style="flex:1 1 220px;">{ep.desc}</span>
+            </div>
+          ))}
+
+          <h3 style="margin:22px 0 6px; font-size:1rem;">Quick cURL — OpenAI-Compatible Speech</h3>
+          <pre class="code-block"><code>curl -X POST http://127.0.0.1:8000/api/v1/audio/speech \
+  -H "Content-Type: application/json" \
+  -d '{`{"model":"ileven_multilingual_v2","voice":"Aria","input":"Hello from ilevenlabs!"}`}' \
+  --output speech.wav</code></pre>
+        </div>
+
+        <aside class="glass-panel panel-pad">
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:14px;">
+            <GlassIcon name="cpu" tone="cyan" size="sm" />
+            <h2 style="margin:0; font-size:1.1rem;">Engine Configuration</h2>
+          </div>
+
+          <form id="engine-form">
+            <div class="field">
+              <label for="cfg-engine">Active Engine</label>
+              <select id="cfg-engine" class="select">
+                <option value="auto">Auto (Remote if set, else Local DSP)</option>
+                <option value="local_dsp">Local DSP Formant Engine</option>
+                <option value="remote_voicestudio">Remote VoiceStudio Server</option>
+                <option value="elevenlabs_compat">ElevenLabs Compatible API</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cfg-url">Remote VoiceStudio URL (optional)</label>
+              <input id="cfg-url" class="input" type="url" placeholder="http://192.168.1.50:8001" />
+            </div>
+            <div class="field">
+              <label for="cfg-model">Default Model</label>
+              <select id="cfg-model" class="select">
+                <option value="ileven_multilingual_v2">Ileven Multilingual v2</option>
+                <option value="ileven_flash_v2_5">Ileven Flash v2.5</option>
+                <option value="ileven_turbo_v2">Ileven Turbo v2</option>
+              </select>
+            </div>
+            <div class="field" style="flex-direction:row; align-items:center; gap:10px;">
+              <input id="cfg-fallback" type="checkbox" checked style="width:18px; height:18px;" />
+              <label for="cfg-fallback" style="font-weight:500;">Auto-fallback to Local DSP if remote is unreachable</label>
+            </div>
+            <button class="btn btn--primary" type="submit" style="width:100%;">Save Engine Config</button>
+          </form>
+
+          <div class="divider"></div>
+          <div id="live-stats" class="meta-sm">Loading live Django stats…</div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const toastEl = document.getElementById("status-toast");
+    const toast = (m: string) => {
+      if (!toastEl) return;
+      toastEl.textContent = m;
+      toastEl.classList.add("is-open");
+      setTimeout(() => toastEl.classList.remove("is-open"), 2800);
+    };
+
+    async function loadConfig() {
+      try {
+        const cfg = await fetch("/api/engine-config/").then((r) => r.json());
+        (document.getElementById("cfg-engine") as HTMLSelectElement).value = cfg.active_engine;
+        (document.getElementById("cfg-url") as HTMLInputElement).value = cfg.remote_voicestudio_url || "";
+        (document.getElementById("cfg-model") as HTMLSelectElement).value = cfg.default_model;
+        (document.getElementById("cfg-fallback") as HTMLInputElement).checked = !!cfg.auto_fallback;
+      } catch {}
+      try {
+        const h = await fetch("/api/health/").then((r) => r.json());
+        const el = document.getElementById("live-stats");
+        if (el && h.stats) {
+          el.innerHTML = `<strong>Live Stats</strong><br/>Voices: ${h.stats.voices} · Generations: ${h.stats.generations} · Dubbing: ${h.stats.dubbing_projects} · Audiobooks: ${h.stats.audiobooks} · SFX: ${h.stats.sound_effects}`;
+        }
+      } catch {}
+    }
+
+    document.getElementById("engine-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await fetch("/api/engine-config/", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            active_engine: (document.getElementById("cfg-engine") as HTMLSelectElement).value,
+            remote_voicestudio_url: (document.getElementById("cfg-url") as HTMLInputElement).value,
+            default_model: (document.getElementById("cfg-model") as HTMLSelectElement).value,
+            auto_fallback: (document.getElementById("cfg-fallback") as HTMLInputElement).checked,
+          }),
+        });
+        if (!res.ok) throw new Error("Save failed");
+        toast("Engine configuration saved!");
+      } catch {
+        toast("Could not reach Django API.");
+      }
+    });
+
+    loadConfig();
+  </script>
+</BaseLayout>

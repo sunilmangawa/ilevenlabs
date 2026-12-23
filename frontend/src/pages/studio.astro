@@ -1,0 +1,895 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import GlassIcon from "../components/GlassIcon.astro";
+
+const tabs = [
+  { id: "tts", label: "Speech Studio", icon: "wave", tone: "indigo" },
+  { id: "cloning", label: "Voice Cloning", icon: "clone", tone: "violet" },
+  { id: "design", label: "Voice Design", icon: "sliders", tone: "cyan" },
+  { id: "dubbing", label: "AI Dubbing", icon: "dub", tone: "emerald" },
+  { id: "transcribe", label: "Dictate & STT", icon: "mic", tone: "rose" },
+  { id: "audiobook", label: "Audiobooks", icon: "book", tone: "amber" },
+  { id: "sfx", label: "Sound FX", icon: "spark", tone: "violet" },
+] as const;
+---
+
+<BaseLayout
+  title="Studio Workbench — ilevenlabs AI Voice Studio"
+  description="Full VoiceStudio workbench: Text-to-Speech, Instant Voice Cloning, Voice Design, AI Dubbing, Live Dictation, Audiobooks, and Sound Effects."
+  path="/studio/"
+>
+  <section class="studio-shell">
+    <div class="container">
+      <div class="studio-topbar">
+        <div>
+          <p class="eyebrow" style="margin-bottom:4px;">Workbench</p>
+          <h1 style="margin:0; font-size:clamp(1.6rem,3vw,2.2rem); letter-spacing:-0.03em;">
+            ileven<span class="brand-dot">labs</span> Studio
+          </h1>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span id="api-status-badge" class="badge-inline">Checking Django API…</span>
+          <a class="btn btn--sm" href="/api-docs/">Engine Settings</a>
+        </div>
+      </div>
+
+      <div class="tab-strip" role="tablist" aria-label="Studio tools" style="margin-bottom:18px;">
+        {tabs.map((t, i) => (
+          <button
+            type="button"
+            class="tab-btn"
+            role="tab"
+            id={`tab-${t.id}`}
+            aria-controls={`panel-${t.id}`}
+            aria-selected={i === 0 ? "true" : "false"}
+            data-tab={t.id}
+          >
+            <span>{t.label}</span>
+          </button>
+        ))}
+      </div>
+
+      <!-- 1. TEXT-TO-SPEECH -->
+      <div id="panel-tts" class="tab-panel" role="tabpanel" aria-labelledby="tab-tts">
+        <div class="studio-grid">
+          <div class="glass-panel panel-pad">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px;">
+              <div style="display:flex; align-items:center; gap:10px;">
+                <GlassIcon name="wave" tone="indigo" size="sm" />
+                <h2 style="margin:0; font-size:1.15rem;">Text-to-Speech Synthesizer</h2>
+              </div>
+              <span id="char-count" class="meta-sm">0 / 5000 chars</span>
+            </div>
+
+            <div class="field">
+              <label for="tts-text">Script</label>
+              <textarea
+                id="tts-text"
+                class="textarea"
+                maxlength="5000"
+                placeholder="Type or paste your script here…"
+              >Welcome to ilevenlabs — a fast, local-first voice studio combining Astro, Rust WebAssembly mastering, and a hardened Django REST backend.</textarea>
+            </div>
+
+            <div class="row-2">
+              <div class="field">
+                <label for="tts-model">Model</label>
+                <select id="tts-model" class="select">
+                  <option value="ileven_multilingual_v2">Ileven Multilingual v2</option>
+                  <option value="ileven_flash_v2_5">Ileven Flash v2.5 (~75ms)</option>
+                  <option value="ileven_turbo_v2">Ileven Turbo v2</option>
+                  <option value="omnivoice_local_bridge">VoiceStudio Local Bridge (OmniVoice)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="tts-lang">Language</label>
+                <select id="tts-lang" class="select">
+                  <option value="en">English</option>
+                  <option value="hi">Hindi (हिन्दी)</option>
+                  <option value="es">Spanish (Español)</option>
+                  <option value="fr">French (Français)</option>
+                  <option value="de">German (Deutsch)</option>
+                  <option value="ja">Japanese (日本語)</option>
+                  <option value="ko">Korean (한국어)</option>
+                  <option value="zh">Mandarin (中文)</option>
+                  <option value="bn">Bengali (বাংলা)</option>
+                  <option value="ta">Tamil (தமிழ்)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row-2">
+              <div class="field">
+                <div class="slider-row">
+                  <label for="tts-stability">Stability</label>
+                  <span id="val-stability" class="meta-sm">0.68</span>
+                </div>
+                <input id="tts-stability" type="range" min="0" max="1" step="0.02" value="0.68" />
+              </div>
+              <div class="field">
+                <div class="slider-row">
+                  <label for="tts-style">Style Exaggeration</label>
+                  <span id="val-style" class="meta-sm">0.35</span>
+                </div>
+                <input id="tts-style" type="range" min="0" max="1" step="0.02" value="0.35" />
+              </div>
+            </div>
+
+            <div class="row-2">
+              <div class="field">
+                <div class="slider-row">
+                  <label for="tts-speed">Speed</label>
+                  <span id="val-speed" class="meta-sm">1.00×</span>
+                </div>
+                <input id="tts-speed" type="range" min="0.7" max="1.5" step="0.05" value="1.0" />
+              </div>
+              <div class="field">
+                <div class="slider-row">
+                  <label for="tts-pitch">Pitch Shift (st)</label>
+                  <span id="val-pitch" class="meta-sm">0.0</span>
+                </div>
+                <input id="tts-pitch" type="range" min="-6" max="6" step="0.5" value="0" />
+              </div>
+            </div>
+
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:8px;">
+              <button id="btn-generate" class="btn btn--primary btn--lg" type="button">
+                Generate Speech
+              </button>
+              <button id="btn-wasm-preview" class="btn btn--lg" type="button">
+                Instant WASM Preview
+              </button>
+            </div>
+
+            <div class="divider"></div>
+            <h3 style="margin:0 0 10px; font-size:1rem;">Recent Generations</h3>
+            <div id="history-list" class="meta-sm">No generations yet — synthesize your first clip above.</div>
+          </div>
+
+          <aside class="glass-panel panel-pad">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px;">
+              <h2 style="margin:0; font-size:1.05rem;">Voice Library</h2>
+              <span id="voice-count" class="meta-sm">0 voices</span>
+            </div>
+            <div class="field">
+              <label class="sr-only" for="voice-search">Search voices</label>
+              <input id="voice-search" class="input" type="search" placeholder="Search voices…" />
+            </div>
+            <div id="voice-list" class="voice-list" role="listbox" aria-label="Available voices"></div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- 2. VOICE CLONING -->
+      <div id="panel-cloning" class="tab-panel" role="tabpanel" aria-labelledby="tab-cloning" hidden>
+        <div class="glass-panel panel-pad" style="max-width:760px;">
+          <div style="display:flex; align-items:center; gap:12px; margin-bottom:14px;">
+            <GlassIcon name="clone" tone="violet" size="md" />
+            <div>
+              <h2 style="margin:0; font-size:1.25rem;">Instant Voice Cloning (IVC)</h2>
+              <p class="meta-sm" style="margin:2px 0 0;">Upload a clean 10–60s WAV/MP3 clip to save a local voice profile in Django.</p>
+            </div>
+          </div>
+
+          <form id="clone-form">
+            <div class="row-2">
+              <div class="field">
+                <label for="clone-name">Voice Name</label>
+                <input id="clone-name" class="input" required placeholder="e.g. Studio Narrator" />
+              </div>
+              <div class="field">
+                <label for="clone-lang">Primary Language</label>
+                <select id="clone-lang" class="select">
+                  <option value="en">English</option>
+                  <option value="hi">Hindi</option>
+                  <option value="es">Spanish</option>
+                  <option value="fr">French</option>
+                  <option value="ja">Japanese</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="clone-desc">Description</label>
+              <input id="clone-desc" class="input" placeholder="Warm baritone recorded on studio condenser mic" />
+            </div>
+            <div class="field">
+              <label for="clone-file">Reference Audio Sample (optional for quick profile, max 20 MB)</label>
+              <input id="clone-file" class="input" type="file" accept="audio/*" />
+            </div>
+            <div class="field" style="flex-direction:row; align-items:flex-start; gap:10px;">
+              <input id="clone-consent" type="checkbox" style="margin-top:4px; width:18px; height:18px;" />
+              <label for="clone-consent" style="font-weight:500;">
+                I confirm I have explicit rights and consent to clone this voice sample locally.
+              </label>
+            </div>
+            <button class="btn btn--primary btn--lg" type="submit">Create Cloned Voice</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- 3. VOICE DESIGN -->
+      <div id="panel-design" class="tab-panel" role="tabpanel" aria-labelledby="tab-design" hidden>
+        <div class="glass-panel panel-pad" style="max-width:780px;">
+          <div style="display:flex; align-items:center; gap:12px; margin-bottom:14px;">
+            <GlassIcon name="sliders" tone="cyan" size="md" />
+            <div>
+              <h2 style="margin:0; font-size:1.25rem;">Voice Design Lab</h2>
+              <p class="meta-sm" style="margin:2px 0 0;">Sculpt synthetic vocal traits in real time with Rust WebAssembly previews.</p>
+            </div>
+          </div>
+
+          <form id="design-form">
+            <div class="row-2">
+              <div class="field">
+                <label for="design-name">Voice Name</label>
+                <input id="design-name" class="input" required value="Aurora Host" />
+              </div>
+              <div class="field">
+                <label for="design-gender">Voice Profile</label>
+                <select id="design-gender" class="select">
+                  <option value="female">Female</option>
+                  <option value="male">Male</option>
+                  <option value="neutral">Neutral / Androgynous</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row-2">
+              <div class="field">
+                <div class="slider-row"><label for="design-pitch">Base Pitch (Hz)</label><span id="val-d-pitch" class="meta-sm">190 Hz</span></div>
+                <input id="design-pitch" type="range" min="85" max="300" step="1" value="190" />
+              </div>
+              <div class="field">
+                <div class="slider-row"><label for="design-warmth">Warmth</label><span id="val-d-warmth" class="meta-sm">0.35</span></div>
+                <input id="design-warmth" type="range" min="0" max="1" step="0.05" value="0.35" />
+              </div>
+            </div>
+
+            <div class="row-2">
+              <div class="field">
+                <div class="slider-row"><label for="design-clarity">Clarity / Air</label><span id="val-d-clarity" class="meta-sm">0.45</span></div>
+                <input id="design-clarity" type="range" min="0" max="1" step="0.05" value="0.45" />
+              </div>
+              <div class="field">
+                <div class="slider-row"><label for="design-reverb">Room Reverb</label><span id="val-d-reverb" class="meta-sm">0.10</span></div>
+                <input id="design-reverb" type="range" min="0" max="0.5" step="0.02" value="0.10" />
+              </div>
+            </div>
+
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:6px;">
+              <button id="btn-design-audition" class="btn btn--lg" type="button">Audition in WASM</button>
+              <button class="btn btn--primary btn--lg" type="submit">Save to Voice Library</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- 4. AI DUBBING -->
+      <div id="panel-dubbing" class="tab-panel" role="tabpanel" aria-labelledby="tab-dubbing" hidden>
+        <div class="studio-grid">
+          <div class="glass-panel panel-pad">
+            <div style="display:flex; align-items:center; gap:12px; margin-bottom:14px;">
+              <GlassIcon name="dub" tone="emerald" size="md" />
+              <div>
+                <h2 style="margin:0; font-size:1.25rem;">AI Dubbing Timeline</h2>
+                <p class="meta-sm" style="margin:2px 0 0;">Translate &amp; segment scripts into multiple target language tracks.</p>
+              </div>
+            </div>
+            <form id="dub-form">
+              <div class="row-2">
+                <div class="field">
+                  <label for="dub-title">Project Title</label>
+                  <input id="dub-title" class="input" required placeholder="Product Demo — Global Dub" />
+                </div>
+                <div class="field">
+                  <label for="dub-targets">Target Languages (comma-separated codes)</label>
+                  <input id="dub-targets" class="input" value="es, hi, ja" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="dub-script">Source Transcript</label>
+                <textarea id="dub-script" class="textarea" style="min-height:110px;">Every story deserves a human voice. Now you can dub across continents without leaving your studio.</textarea>
+              </div>
+              <button class="btn btn--primary btn--lg" type="submit">Create Dubbing Project</button>
+            </form>
+          </div>
+          <aside class="glass-panel panel-pad">
+            <h2 style="margin:0 0 12px; font-size:1.05rem;">Dubbing Projects</h2>
+            <div id="dub-list" class="meta-sm">Loading projects…</div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- 5. DICTATION & TRANSCRIPTION -->
+      <div id="panel-transcribe" class="tab-panel" role="tabpanel" aria-labelledby="tab-transcribe" hidden>
+        <div class="studio-grid">
+          <div class="glass-panel panel-pad">
+            <div style="display:flex; align-items:center; gap:12px; margin-bottom:14px;">
+              <GlassIcon name="mic" tone="rose" size="md" />
+              <div>
+                <h2 style="margin:0; font-size:1.25rem;">Live Dictation &amp; Transcription</h2>
+                <p class="meta-sm" style="margin:2px 0 0;">Use browser speech recognition or upload audio to archive diarized transcripts.</p>
+              </div>
+            </div>
+            <div class="field">
+              <label for="stt-title">Transcript Title</label>
+              <input id="stt-title" class="input" value="Voice Note" />
+            </div>
+            <div class="field">
+              <label for="stt-text">Captured Text</label>
+              <textarea id="stt-text" class="textarea" placeholder="Click Start Live Dictation or type your transcript…"></textarea>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button id="btn-dictate" class="btn btn--lg" type="button">Start Live Dictation</button>
+              <button id="btn-save-transcript" class="btn btn--primary btn--lg" type="button">Save Transcript</button>
+            </div>
+          </div>
+          <aside class="glass-panel panel-pad">
+            <h2 style="margin:0 0 12px; font-size:1.05rem;">Saved Transcripts</h2>
+            <div id="stt-list" class="meta-sm">Loading transcripts…</div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- 6. AUDIOBOOKS -->
+      <div id="panel-audiobook" class="tab-panel" role="tabpanel" aria-labelledby="tab-audiobook" hidden>
+        <div class="studio-grid">
+          <div class="glass-panel panel-pad">
+            <div style="display:flex; align-items:center; gap:12px; margin-bottom:14px;">
+              <GlassIcon name="book" tone="amber" size="md" />
+              <div>
+                <h2 style="margin:0; font-size:1.25rem;">Audiobook Composer</h2>
+                <p class="meta-sm" style="margin:2px 0 0;">Organize long-form chapters with automatic runtime estimates.</p>
+              </div>
+            </div>
+            <form id="book-form">
+              <div class="row-2">
+                <div class="field">
+                  <label for="book-title">Book Title</label>
+                  <input id="book-title" class="input" required placeholder="Midnight Frequencies" />
+                </div>
+                <div class="field">
+                  <label for="book-author">Author</label>
+                  <input id="book-author" class="input" placeholder="Alex Rivera" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="book-chapter">Opening Chapter Script</label>
+                <textarea id="book-chapter" class="textarea" style="min-height:110px;">Across the quiet skyline, the glass studio hummed softly as the narration engine began chapter one.</textarea>
+              </div>
+              <button class="btn btn--primary btn--lg" type="submit">Create Audiobook</button>
+            </form>
+          </div>
+          <aside class="glass-panel panel-pad">
+            <h2 style="margin:0 0 12px; font-size:1.05rem;">Audiobook Library</h2>
+            <div id="book-list" class="meta-sm">Loading audiobooks…</div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- 7. SOUND EFFECTS -->
+      <div id="panel-sfx" class="tab-panel" role="tabpanel" aria-labelledby="tab-sfx" hidden>
+        <div class="studio-grid">
+          <div class="glass-panel panel-pad">
+            <div style="display:flex; align-items:center; gap:12px; margin-bottom:14px;">
+              <GlassIcon name="spark" tone="violet" size="md" />
+              <div>
+                <h2 style="margin:0; font-size:1.25rem;">Sound Effects Generator</h2>
+                <p class="meta-sm" style="margin:2px 0 0;">Synthesize playable WAV atmospheres: rain, wind, chimes, whooshes, or ambient synth pads.</p>
+              </div>
+            </div>
+            <form id="sfx-form">
+              <div class="field">
+                <label for="sfx-prompt">Sound Prompt</label>
+                <input id="sfx-prompt" class="input" required placeholder="e.g. Soft rain tapping on studio glass" />
+              </div>
+              <div class="row-2">
+                <div class="field">
+                  <div class="slider-row"><label for="sfx-duration">Duration</label><span id="val-sfx-dur" class="meta-sm">3.0s</span></div>
+                  <input id="sfx-duration" type="range" min="1" max="8" step="0.5" value="3.0" />
+                </div>
+                <div class="field" style="justify-content:center;">
+                  <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-top:16px;">
+                    <input id="sfx-loop" type="checkbox" style="width:18px; height:18px;" />
+                    <span>Loopable seamless bed</span>
+                  </label>
+                </div>
+              </div>
+              <button class="btn btn--primary btn--lg" type="submit">Generate Sound Effect</button>
+            </form>
+          </div>
+          <aside class="glass-panel panel-pad">
+            <h2 style="margin:0 0 12px; font-size:1.05rem;">Generated SFX</h2>
+            <div id="sfx-list" class="meta-sm">Loading sound effects…</div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Persistent Audio Dock -->
+  <div id="audio-dock" class="audio-dock" hidden>
+    <div style="min-width:120px;">
+      <strong id="dock-title" style="display:block; font-size:0.88rem;">Audio Ready</strong>
+      <span id="dock-meta" class="meta-sm">24 kHz WAV</span>
+    </div>
+    <audio id="dock-audio" controls preload="none"></audio>
+    <a id="dock-download" class="btn btn--sm" download="ilevenlabs-audio.wav">Download</a>
+  </div>
+
+  <script>
+    import { synthesizePreviewWasm } from "../lib/dsp";
+
+    interface Voice {
+      id: string;
+      name: string;
+      description: string;
+      category: string;
+      accent: string;
+      language: string;
+      pitch_hz: number;
+      stability: number;
+      similarity: number;
+      style: number;
+      warmth: number;
+      clarity: number;
+      reverb: number;
+      color_hue: number;
+    }
+
+    const toastEl = document.getElementById("status-toast");
+    let toastTimer: number | undefined;
+    function toast(msg: string) {
+      if (!toastEl) return;
+      toastEl.textContent = msg;
+      toastEl.classList.add("is-open");
+      clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => toastEl.classList.remove("is-open"), 3200);
+    }
+
+    function playInDock(url: string, title: string, meta: string) {
+      const dock = document.getElementById("audio-dock");
+      const audio = document.getElementById("dock-audio") as HTMLAudioElement | null;
+      const t = document.getElementById("dock-title");
+      const m = document.getElementById("dock-meta");
+      const dl = document.getElementById("dock-download") as HTMLAnchorElement | null;
+      if (!dock || !audio) return;
+      dock.hidden = false;
+      if (t) t.textContent = title;
+      if (m) m.textContent = meta;
+      if (dl) dl.href = url;
+      audio.src = url;
+      audio.play().catch(() => {});
+    }
+
+    // Safe HTML escape to prevent XSS on user-entered text
+    function esc(s: string): string {
+      return s
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    // Tabs
+    const tabBtns = Array.from(document.querySelectorAll<HTMLButtonElement>(".tab-btn"));
+    const panels = Array.from(document.querySelectorAll<HTMLElement>(".tab-panel"));
+    function activateTab(id: string) {
+      if (!document.getElementById(`panel-${id}`)) return;
+      tabBtns.forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === id ? "true" : "false"));
+      panels.forEach((p) => { p.hidden = p.id !== `panel-${id}`; });
+    }
+    tabBtns.forEach((btn) =>
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.tab || "tts";
+        activateTab(id);
+        history.replaceState(null, "", `#${id}`);
+      })
+    );
+    const initialHash = location.hash.replace("#", "");
+    if (initialHash) activateTab(initialHash);
+
+    // State
+    let voices: Voice[] = [];
+    let selectedVoiceId = "";
+
+    function renderVoices(filter = "") {
+      const list = document.getElementById("voice-list");
+      const countEl = document.getElementById("voice-count");
+      if (!list) return;
+      const q = filter.trim().toLowerCase();
+      const filtered = q
+        ? voices.filter((v) => v.name.toLowerCase().includes(q) || v.accent.toLowerCase().includes(q) || v.category.toLowerCase().includes(q))
+        : voices;
+      if (countEl) countEl.textContent = `${filtered.length} voices`;
+      list.innerHTML = filtered
+        .map(
+          (v) => `
+        <button type="button" class="voice-item" role="option" data-voice-select="${esc(v.id)}" data-active="${v.id === selectedVoiceId}" aria-selected="${v.id === selectedVoiceId}">
+          <span class="avatar-orb" style="background: linear-gradient(135deg, hsl(${v.color_hue},82%,62%), hsl(${(v.color_hue + 48) % 360},78%,48%));">${esc(v.name[0] || "V")}</span>
+          <span style="flex:1; min-width:0;">
+            <strong style="display:block; font-size:0.93rem;">${esc(v.name)} <span class="meta-sm">· ${esc(v.category)}</span></strong>
+            <span class="meta-sm" style="display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(v.language)} · ${esc(v.accent)}</span>
+          </span>
+        </button>`
+        )
+        .join("");
+
+      list.querySelectorAll<HTMLButtonElement>("[data-voice-select]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedVoiceId = btn.dataset.voiceSelect || "";
+          renderVoices((document.getElementById("voice-search") as HTMLInputElement | null)?.value || "");
+        });
+      });
+    }
+
+    function renderPeaks(peaks: number[]): string {
+      const bars = (peaks.length ? peaks : [0.2, 0.5, 0.8, 0.4, 0.65, 0.3, 0.75, 0.5]).slice(0, 48);
+      return `<div class="wave-bars" aria-hidden="true">${bars
+        .map((p) => `<span class="wave-bar" style="height:${Math.round(Math.max(0.1, Math.min(1, p)) * 100)}%"></span>`)
+        .join("")}</div>`;
+    }
+
+    async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
+      const res = await fetch(url, init);
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || `HTTP ${res.status}`);
+      }
+      return res.json();
+    }
+
+    async function bootstrap() {
+      const badge = document.getElementById("api-status-badge");
+      try {
+        const health = await apiFetch<{ status: string; active_engine: string }>("/api/health/");
+        if (badge) badge.textContent = `API Online · ${health.active_engine}`;
+        voices = await apiFetch<Voice[]>("/api/voices/");
+        if (!selectedVoiceId && voices.length) selectedVoiceId = voices[0].id;
+        renderVoices();
+        loadHistory();
+        loadDubbing();
+        loadTranscripts();
+        loadBooks();
+        loadSfx();
+      } catch {
+        if (badge) badge.textContent = "Offline — WASM Preview Active";
+      }
+    }
+
+    async function loadHistory() {
+      const el = document.getElementById("history-list");
+      if (!el) return;
+      try {
+        const items = await apiFetch<Array<{ id: string; voice_name: string; text: string; audio_url: string; duration_ms: number; rms_dbfs: number; waveform_peaks: number[]; engine_used: string }>>("/api/generations/");
+        if (!items.length) {
+          el.textContent = "No generations yet — synthesize your first clip above.";
+          return;
+        }
+        el.innerHTML = items.slice(0, 8).map((g) => `
+          <div class="history-item">
+            <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+              <strong>${esc(g.voice_name)}</strong>
+              <span class="meta-sm">${(g.duration_ms / 1000).toFixed(1)}s · ${g.rms_dbfs} dBFS · ${esc(g.engine_used)}</span>
+            </div>
+            <p style="margin:6px 0; font-size:0.9rem; color:var(--text-muted);">${esc(g.text.slice(0, 140))}${g.text.length > 140 ? "…" : ""}</p>
+            ${renderPeaks(g.waveform_peaks || [])}
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="btn btn--sm" data-play-url="${esc(g.audio_url || "")}" data-play-title="${esc(g.voice_name)}" data-play-meta="${(g.duration_ms / 1000).toFixed(1)}s WAV">Play</button>
+              ${g.audio_url ? `<a class="btn btn--sm" href="${esc(g.audio_url)}" download="${esc(g.id)}.wav">WAV</a>` : ""}
+            </div>
+          </div>
+        `).join("");
+        el.querySelectorAll<HTMLButtonElement>("[data-play-url]").forEach((b) =>
+          b.addEventListener("click", () => {
+            if (b.dataset.playUrl) playInDock(b.dataset.playUrl, b.dataset.playTitle || "Speech", b.dataset.playMeta || "WAV");
+          })
+        );
+      } catch {}
+    }
+
+    async function loadDubbing() {
+      const el = document.getElementById("dub-list");
+      if (!el) return;
+      try {
+        const items = await apiFetch<Array<{ title: string; source_language: string; target_languages: string[]; duration_s: number; status: string }>>("/api/dubbing/");
+        el.innerHTML = items.length
+          ? items.map((d) => `<div class="history-item"><strong>${esc(d.title)}</strong><div class="meta-sm">${esc(d.source_language.toUpperCase())} → ${esc((d.target_languages || []).join(", ").toUpperCase())} · ${d.duration_s}s · ${esc(d.status)}</div></div>`).join("")
+          : "No dubbing projects yet.";
+      } catch {}
+    }
+
+    async function loadTranscripts() {
+      const el = document.getElementById("stt-list");
+      if (!el) return;
+      try {
+        const items = await apiFetch<Array<{ title: string; text: string; duration_s: number }>>("/api/transcriptions/");
+        el.innerHTML = items.length
+          ? items.slice(0, 6).map((t) => `<div class="history-item"><strong>${esc(t.title)}</strong><p class="meta-sm" style="margin:6px 0 0;">${esc(t.text.slice(0, 140))}</p></div>`).join("")
+          : "No saved transcripts yet.";
+      } catch {}
+    }
+
+    async function loadBooks() {
+      const el = document.getElementById("book-list");
+      if (!el) return;
+      try {
+        const items = await apiFetch<Array<{ title: string; author: string; total_characters: number; estimated_duration_s: number }>>("/api/audiobooks/");
+        el.innerHTML = items.length
+          ? items.map((b) => `<div class="history-item"><strong>${esc(b.title)}</strong><div class="meta-sm">${esc(b.author || "Studio")} · ${b.total_characters} chars · ~${b.estimated_duration_s}s</div></div>`).join("")
+          : "No audiobooks yet.";
+      } catch {}
+    }
+
+    async function loadSfx() {
+      const el = document.getElementById("sfx-list");
+      if (!el) return;
+      try {
+        const items = await apiFetch<Array<{ prompt: string; duration_s: number; audio_url: string; waveform_peaks: number[] }>>("/api/sfx/");
+        el.innerHTML = items.length
+          ? items.slice(0, 6).map((s) => `<div class="history-item"><strong>${esc(s.prompt)}</strong><div class="meta-sm">${s.duration_s}s WAV</div>${renderPeaks(s.waveform_peaks || [])}<button type="button" class="btn btn--sm" data-sfx-play="${esc(s.audio_url || "")}" data-sfx-title="${esc(s.prompt)}">Play SFX</button></div>`).join("")
+          : "No sound effects generated yet.";
+        el.querySelectorAll<HTMLButtonElement>("[data-sfx-play]").forEach((b) =>
+          b.addEventListener("click", () => {
+            if (b.dataset.sfxPlay) playInDock(b.dataset.sfxPlay, b.dataset.sfxTitle || "SFX", "Procedural WAV");
+          })
+        );
+      } catch {}
+    }
+
+    // Bind sliders
+    const bindRange = (id: string, outId: string, fmt: (v: string) => string) => {
+      const input = document.getElementById(id) as HTMLInputElement | null;
+      const out = document.getElementById(outId);
+      input?.addEventListener("input", () => { if (out) out.textContent = fmt(input.value); });
+    };
+    bindRange("tts-stability", "val-stability", (v) => Number(v).toFixed(2));
+    bindRange("tts-style", "val-style", (v) => Number(v).toFixed(2));
+    bindRange("tts-speed", "val-speed", (v) => `${Number(v).toFixed(2)}×`);
+    bindRange("tts-pitch", "val-pitch", (v) => Number(v).toFixed(1));
+    bindRange("design-pitch", "val-d-pitch", (v) => `${v} Hz`);
+    bindRange("design-warmth", "val-d-warmth", (v) => Number(v).toFixed(2));
+    bindRange("design-clarity", "val-d-clarity", (v) => Number(v).toFixed(2));
+    bindRange("design-reverb", "val-d-reverb", (v) => Number(v).toFixed(2));
+    bindRange("sfx-duration", "val-sfx-dur", (v) => `${Number(v).toFixed(1)}s`);
+
+    const ttsText = document.getElementById("tts-text") as HTMLTextAreaElement | null;
+    const charCount = document.getElementById("char-count");
+    const updateCount = () => {
+      if (ttsText && charCount) charCount.textContent = `${ttsText.value.length} / 5000 chars`;
+    };
+    ttsText?.addEventListener("input", updateCount);
+    updateCount();
+
+    document.getElementById("voice-search")?.addEventListener("input", (e) => {
+      renderVoices((e.target as HTMLInputElement).value);
+    });
+
+    // Generate Speech via Django API
+    document.getElementById("btn-generate")?.addEventListener("click", async () => {
+      const btn = document.getElementById("btn-generate") as HTMLButtonElement | null;
+      if (!btn || !ttsText) return;
+      btn.disabled = true;
+      btn.textContent = "Generating…";
+      try {
+        const job = await apiFetch<{ voice_name: string; audio_url: string; duration_ms: number; latency_ms: number; engine_used: string }>("/api/generations/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            voice: selectedVoiceId || undefined,
+            text: ttsText.value,
+            model_id: (document.getElementById("tts-model") as HTMLSelectElement).value,
+            language_code: (document.getElementById("tts-lang") as HTMLSelectElement).value,
+            stability: Number((document.getElementById("tts-stability") as HTMLInputElement).value),
+            style: Number((document.getElementById("tts-style") as HTMLInputElement).value),
+            speed: Number((document.getElementById("tts-speed") as HTMLInputElement).value),
+            pitch_shift: Number((document.getElementById("tts-pitch") as HTMLInputElement).value),
+          }),
+        });
+        playInDock(job.audio_url, job.voice_name, `${(job.duration_ms / 1000).toFixed(1)}s · ${job.engine_used} (${job.latency_ms}ms)`);
+        toast(`Synthesized with ${job.voice_name} (${job.latency_ms}ms)`);
+        loadHistory();
+      } catch (err) {
+        toast(`Generation error: ${err instanceof Error ? err.message : "unknown"}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Generate Speech";
+      }
+    });
+
+    // Instant Rust WASM Preview
+    document.getElementById("btn-wasm-preview")?.addEventListener("click", async () => {
+      const voice = voices.find((v) => v.id === selectedVoiceId);
+      const res = await synthesizePreviewWasm({
+        text: ttsText?.value || "Preview",
+        pitchHz: voice?.pitch_hz ?? 175,
+        warmth: voice?.warmth ?? 0.3,
+        clarity: voice?.clarity ?? 0.4,
+        style: Number((document.getElementById("tts-style") as HTMLInputElement).value),
+        stability: Number((document.getElementById("tts-stability") as HTMLInputElement).value),
+        reverb: voice?.reverb ?? 0.08,
+      });
+      playInDock(res.wavUrl, voice?.name || "WASM Preview", `${res.durationS.toFixed(1)}s · ${res.engine} · ${res.rmsDbfs} dBFS`);
+      toast(`Instant preview rendered via ${res.engine}`);
+    });
+
+    // Clone Voice
+    document.getElementById("clone-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fd = new FormData();
+      fd.append("name", (document.getElementById("clone-name") as HTMLInputElement).value);
+      fd.append("description", (document.getElementById("clone-desc") as HTMLInputElement).value);
+      fd.append("language_code", (document.getElementById("clone-lang") as HTMLSelectElement).value);
+      fd.append("consent_verified", (document.getElementById("clone-consent") as HTMLInputElement).checked ? "true" : "false");
+      const fileInput = document.getElementById("clone-file") as HTMLInputElement;
+      if (fileInput.files?.[0]) fd.append("sample_file", fileInput.files[0]);
+      try {
+        const v = await apiFetch<Voice>("/api/voices/clone/", { method: "POST", body: fd });
+        voices.unshift(v);
+        selectedVoiceId = v.id;
+        renderVoices();
+        toast(`Cloned voice "${v.name}" saved!`);
+        activateTab("tts");
+      } catch (err) {
+        toast(`Clone failed: ${err instanceof Error ? err.message : "check consent"}`);
+      }
+    });
+
+    // Design Voice Audition & Save
+    document.getElementById("btn-design-audition")?.addEventListener("click", async () => {
+      const res = await synthesizePreviewWasm({
+        text: "Testing your newly designed voice directly in Rust WebAssembly.",
+        pitchHz: Number((document.getElementById("design-pitch") as HTMLInputElement).value),
+        warmth: Number((document.getElementById("design-warmth") as HTMLInputElement).value),
+        clarity: Number((document.getElementById("design-clarity") as HTMLInputElement).value),
+        reverb: Number((document.getElementById("design-reverb") as HTMLInputElement).value),
+      });
+      playInDock(res.wavUrl, (document.getElementById("design-name") as HTMLInputElement).value, `${res.engine} audition`);
+    });
+
+    document.getElementById("design-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const v = await apiFetch<Voice>("/api/voices/design/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: (document.getElementById("design-name") as HTMLInputElement).value,
+            gender: (document.getElementById("design-gender") as HTMLSelectElement).value,
+            pitch_hz: Number((document.getElementById("design-pitch") as HTMLInputElement).value),
+            warmth: Number((document.getElementById("design-warmth") as HTMLInputElement).value),
+            clarity: Number((document.getElementById("design-clarity") as HTMLInputElement).value),
+            reverb: Number((document.getElementById("design-reverb") as HTMLInputElement).value),
+          }),
+        });
+        voices.unshift(v);
+        selectedVoiceId = v.id;
+        renderVoices();
+        toast(`Designed voice "${v.name}" added!`);
+      } catch (err) {
+        toast(`Error: ${err instanceof Error ? err.message : "failed"}`);
+      }
+    });
+
+    // Dubbing
+    document.getElementById("dub-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await apiFetch("/api/dubbing/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: (document.getElementById("dub-title") as HTMLInputElement).value,
+            target_languages: (document.getElementById("dub-targets") as HTMLInputElement).value,
+            script: (document.getElementById("dub-script") as HTMLTextAreaElement).value,
+          }),
+        });
+        toast("Dubbing project created!");
+        loadDubbing();
+      } catch (err) {
+        toast(`Dubbing error: ${err instanceof Error ? err.message : "failed"}`);
+      }
+    });
+
+    // Live Dictation (Web Speech API)
+    const dictateBtn = document.getElementById("btn-dictate") as HTMLButtonElement | null;
+    const SpeechRec = (window as unknown as Record<string, new () => { lang: string; continuous: boolean; interimResults: boolean; onresult: (ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; start: () => void; stop: () => void }>).SpeechRecognition ||
+      (window as unknown as Record<string, new () => { lang: string; continuous: boolean; interimResults: boolean; onresult: (ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; start: () => void; stop: () => void }>).webkitSpeechRecognition;
+    let recInstance: ReturnType<() => InstanceType<typeof SpeechRec>> | null = null;
+    let dictating = false;
+
+    dictateBtn?.addEventListener("click", () => {
+      if (!SpeechRec) {
+        toast("Live SpeechRecognition unavailable — type or paste transcript manually.");
+        return;
+      }
+      if (!dictating) {
+        recInstance = new SpeechRec();
+        recInstance.lang = "en-US";
+        recInstance.continuous = true;
+        recInstance.interimResults = true;
+        recInstance.onresult = (ev) => {
+          const out = Array.from(ev.results).map((r) => r[0].transcript).join(" ");
+          const ta = document.getElementById("stt-text") as HTMLTextAreaElement | null;
+          if (ta) ta.value = out;
+        };
+        recInstance.onend = () => {
+          dictating = false;
+          dictateBtn.textContent = "Start Live Dictation";
+        };
+        recInstance.start();
+        dictating = true;
+        dictateBtn.textContent = "Stop Dictation";
+      } else {
+        recInstance?.stop();
+      }
+    });
+
+    document.getElementById("btn-save-transcript")?.addEventListener("click", async () => {
+      try {
+        await apiFetch("/api/transcriptions/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: (document.getElementById("stt-title") as HTMLInputElement).value,
+            text: (document.getElementById("stt-text") as HTMLTextAreaElement).value,
+          }),
+        });
+        toast("Transcript archived in Django!");
+        loadTranscripts();
+      } catch (err) {
+        toast(`Error: ${err instanceof Error ? err.message : "failed"}`);
+      }
+    });
+
+    // Audiobooks
+    document.getElementById("book-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await apiFetch("/api/audiobooks/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: (document.getElementById("book-title") as HTMLInputElement).value,
+            author: (document.getElementById("book-author") as HTMLInputElement).value,
+            chapters: [
+              {
+                title: "Chapter 1",
+                text: (document.getElementById("book-chapter") as HTMLTextAreaElement).value,
+                voice_id: selectedVoiceId || "v_orion_narrator",
+              },
+            ],
+          }),
+        });
+        toast("Audiobook project saved!");
+        loadBooks();
+      } catch (err) {
+        toast(`Error: ${err instanceof Error ? err.message : "failed"}`);
+      }
+    });
+
+    // SFX
+    document.getElementById("sfx-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const sfx = await apiFetch<{ prompt: string; audio_url: string; duration_s: number }>("/api/sfx/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prompt: (document.getElementById("sfx-prompt") as HTMLInputElement).value,
+            duration_s: Number((document.getElementById("sfx-duration") as HTMLInputElement).value),
+            loopable: (document.getElementById("sfx-loop") as HTMLInputElement).checked,
+          }),
+        });
+        playInDock(sfx.audio_url, sfx.prompt, `${sfx.duration_s}s WAV SFX`);
+        toast("Sound effect synthesized!");
+        loadSfx();
+      } catch (err) {
+        toast(`SFX error: ${err instanceof Error ? err.message : "failed"}`);
+      }
+    });
+
+    bootstrap();
+  </script>
+</BaseLayout>

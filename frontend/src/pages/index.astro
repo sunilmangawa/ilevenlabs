@@ -1,0 +1,377 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import GlassIcon from "../components/GlassIcon.astro";
+
+const demoVoices = [
+  { id: "aria", name: "Aria", tag: "Conversational", pitch: 208, hue: 205, warmth: 0.28, clarity: 0.52, style: 0.48 },
+  { id: "orion", name: "Orion", tag: "Cinematic", pitch: 108, hue: 245, warmth: 0.55, clarity: 0.38, style: 0.34 },
+  { id: "kavya", name: "Kavya", tag: "Multilingual", pitch: 196, hue: 175, warmth: 0.38, clarity: 0.46, style: 0.42 },
+  { id: "nova", name: "Nova", tag: "Character", pitch: 228, hue: 330, warmth: 0.18, clarity: 0.58, style: 0.72 },
+];
+
+const features = [
+  {
+    icon: "wave",
+    tone: "indigo",
+    title: "Expressive Text-to-Speech",
+    desc: "Craft lifelike speech with stability, similarity, style exaggeration, speed, and pitch controls backed by Django and Rust WASM DSP.",
+  },
+  {
+    icon: "clone",
+    tone: "violet",
+    title: "Instant Voice Cloning",
+    desc: "Upload a short reference clip with consent verification to create reusable local voice profiles mirroring VoiceStudio's IVC flow.",
+  },
+  {
+    icon: "sliders",
+    tone: "cyan",
+    title: "Voice Design Lab",
+    desc: "Invent brand-new synthetic voices by sculpting pitch, warmth, clarity, breathiness, and studio reverb with instant WASM audio preview.",
+  },
+  {
+    icon: "dub",
+    tone: "emerald",
+    title: "Multilingual AI Dubbing",
+    desc: "Generate multi-speaker dubbing timelines across 20+ languages with background preservation and editable transcript segments.",
+  },
+  {
+    icon: "mic",
+    tone: "rose",
+    title: "Dictation & Transcription",
+    desc: "Capture live microphone dictation right in your browser or upload audio files for speaker-diarized transcript archiving.",
+  },
+  {
+    icon: "book",
+    tone: "amber",
+    title: "Audiobook & SFX Studio",
+    desc: "Organize chapter-based audiobooks with estimated runtimes and synthesize loopable foley sound effects from natural prompts.",
+  },
+] as const;
+
+const archPillars = [
+  {
+    icon: "bolt",
+    tone: "cyan",
+    title: "Astro Static Shell",
+    desc: "Inlined CSS, zero unused JS, zero external font stalls, and GPU-composited parallax tuned for 100/100 Lighthouse.",
+  },
+  {
+    icon: "cpu",
+    tone: "violet",
+    title: "Rust WebAssembly DSP",
+    desc: "A 29 KB zero-dependency Rust module compiled to wasm32 runs mastering, reverb, peak extraction, and PCM16 WAV encoding locally.",
+  },
+  {
+    icon: "shield",
+    tone: "emerald",
+    title: "Hardened Django API",
+    desc: "DRF REST endpoints with CSP, COOP, strict CORS allowlists, throttling, upload limits, and path-traversal guards.",
+  },
+  {
+    icon: "globe",
+    tone: "indigo",
+    title: "VoiceStudio Bridge",
+    desc: "Drop in a remote debpalash/VoiceStudio server URL for OpenAI-compatible /v1/audio/speech neural inference with automatic fallback.",
+  },
+] as const;
+---
+
+<BaseLayout
+  title="ilevenlabs — Local-First AI Voice Studio | Astro, Rust WASM & Django"
+  description="Clone, design, dub, dictate, transcribe, and narrate in one glassy, ultra-fast AI voice studio modeled on VoiceStudio and ElevenLabs. Powered by Astro, Rust WebAssembly, and Django."
+  path="/"
+>
+  <section class="hero">
+    <div class="container">
+      <div class="pill-badge">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <span>VoiceStudio Architecture · Rust WASM DSP · Django REST</span>
+      </div>
+
+      <h1 class="hero-title gradient-text">
+        The AI voice studio built for speed and craft.
+      </h1>
+
+      <p class="hero-lead">
+        Create, clone, design, dub, and master studio-grade voices right in your browser.
+        Zero cloud lock-in, silky glass UI with real parallax motion, and sub-second local WebAssembly synthesis.
+      </p>
+
+      <div class="hero-cta">
+        <a class="btn btn--primary btn--lg" href="/studio/">
+          <span>Launch Full Studio</span>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </a>
+        <a class="btn btn--lg" href="/api-docs/">Explore API &amp; Engine</a>
+      </div>
+
+      <div class="hero-showcase glass-panel" data-parallax="-0.04">
+        <div class="hero-showcase-top">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <GlassIcon name="wave" tone="indigo" size="sm" />
+            <div>
+              <strong style="font-size:0.96rem;">Live Rust WASM Voice Preview</strong>
+              <div class="meta-sm" id="hero-engine-label">Ready · Local DSP engine on standby</div>
+            </div>
+          </div>
+
+          <div class="voice-chip-row" role="group" aria-label="Choose a preview voice">
+            {demoVoices.map((v, idx) => (
+              <button
+                type="button"
+                class="voice-chip"
+                aria-pressed={idx === 0 ? "true" : "false"}
+                data-voice-id={v.id}
+                data-pitch={v.pitch}
+                data-warmth={v.warmth}
+                data-clarity={v.clarity}
+                data-style={v.style}
+                data-name={v.name}
+              >
+                <span class="chip-orb" style={`background: hsl(${v.hue}, 82%, 66%);`} aria-hidden="true"></span>
+                <span>{v.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <label class="sr-only" for="hero-text">Enter sample text to synthesize</label>
+        <textarea
+          id="hero-text"
+          class="hero-textarea"
+          maxlength="320"
+        >Every story deserves a voice with unmistakable warmth, clarity, and rhythm. Synthesize locally with Rust WebAssembly inside ilevenlabs.</textarea>
+
+        <div class="hero-wave-wrap">
+          <button id="hero-play-btn" class="btn btn--primary" type="button">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+              <path d="M8 5.5v13l11-6.5z" />
+            </svg>
+            <span>Synthesize Preview</span>
+          </button>
+
+          <canvas
+            id="hero-wave-canvas"
+            class="wave-canvas"
+            width="640"
+            height="54"
+            role="img"
+            aria-label="Synthesized voice waveform visualization"
+          ></canvas>
+
+          <span id="hero-meter" class="meta-sm" style="font-family:var(--font-mono); min-width:96px; text-align:right;">
+            24 kHz PCM
+          </span>
+        </div>
+
+        <audio id="hero-audio" hidden></audio>
+      </div>
+
+      <div class="stats-strip reveal">
+        <div class="glass-card stat-card">
+          <p class="stat-val gradient-text">29 KB</p>
+          <p class="stat-lbl">Rust WASM DSP Binary</p>
+        </div>
+        <div class="glass-card stat-card">
+          <p class="stat-val gradient-text">6 Modes</p>
+          <p class="stat-lbl">Clone · Dub · Dictate · SFX</p>
+        </div>
+        <div class="glass-card stat-card">
+          <p class="stat-val gradient-text">20+ Langs</p>
+          <p class="stat-lbl">Multilingual Studio Ready</p>
+        </div>
+        <div class="glass-card stat-card">
+          <p class="stat-val gradient-text">100%</p>
+          <p class="stat-lbl">Local-First &amp; Open API</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="reveal">
+        <p class="eyebrow">VoiceStudio Parity</p>
+        <h2 class="section-title">Every creator workflow in one glass workspace.</h2>
+        <p class="section-sub">
+          Inspired directly by <strong>debpalash/VoiceStudio</strong> and modern studio platforms like ElevenLabs,
+          redesigned as a responsive, zero-friction web application.
+        </p>
+      </div>
+
+      <div class="feature-grid">
+        {features.map((f) => (
+          <article class="glass-card feature-card reveal">
+            <GlassIcon name={f.icon} tone={f.tone} size="md" />
+            <h3>{f.title}</h3>
+            <p>{f.desc}</p>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="reveal">
+        <p class="eyebrow">Engineering Stack</p>
+        <h2 class="section-title">Engineered for speed, security, and scale.</h2>
+        <p class="section-sub">
+          A lean Astro static frontend pairs directly with a compiled Rust WebAssembly DSP engine and a hardened Django REST backend.
+        </p>
+      </div>
+
+      <div class="arch-grid">
+        {archPillars.map((p) => (
+          <article class="glass-card feature-card reveal">
+            <GlassIcon name={p.icon} tone={p.tone} size="md" />
+            <h3>{p.title}</h3>
+            <p>{p.desc}</p>
+          </article>
+        ))}
+      </div>
+
+      <div class="glass-panel reveal" style="margin-top:34px; padding:32px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:20px;">
+        <div>
+          <h2 style="margin:0 0 6px; font-size:1.55rem; letter-spacing:-0.02em;">Ready to craft your first voice?</h2>
+          <p style="margin:0; color:var(--text-muted);">Open the full studio workbench with live Django persistence and instant WASM mastering.</p>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <a class="btn btn--primary btn--lg" href="/studio/">Open Studio Workbench</a>
+          <a class="btn btn--lg" href="/studio/#cloning">Clone a Voice</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    import { synthesizePreviewWasm, loadRustDSP } from "../lib/dsp";
+
+    const canvas = document.getElementById("hero-wave-canvas") as HTMLCanvasElement | null;
+    const playBtn = document.getElementById("hero-play-btn") as HTMLButtonElement | null;
+    const textEl = document.getElementById("hero-text") as HTMLTextAreaElement | null;
+    const meterEl = document.getElementById("hero-meter");
+    const engineLabel = document.getElementById("hero-engine-label");
+    const audioEl = document.getElementById("hero-audio") as HTMLAudioElement | null;
+    const chips = Array.from(document.querySelectorAll<HTMLButtonElement>(".voice-chip"));
+
+    let active = {
+      name: "Aria",
+      pitch: 208,
+      warmth: 0.28,
+      clarity: 0.52,
+      style: 0.48,
+    };
+    let lastPeaks: number[] = Array.from({ length: 64 }, (_, i) =>
+      0.22 + 0.65 * Math.abs(Math.sin(i * 0.28) * Math.cos(i * 0.09))
+    );
+    let lastBlobUrl: string | null = null;
+
+    function drawWave(peaks: number[], progress = 0) {
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      const count = peaks.length;
+      const gap = 3;
+      const barW = Math.max(2, (w - gap * (count - 1)) / count);
+      const mid = h / 2;
+
+      for (let i = 0; i < count; i++) {
+        const amp = Math.max(0.08, peaks[i]) * (h * 0.82);
+        const x = i * (barW + gap);
+        const y = mid - amp / 2;
+        const played = i / count <= progress;
+        const grad = ctx.createLinearGradient(0, y, 0, y + amp);
+        if (played) {
+          grad.addColorStop(0, "#67e8f9");
+          grad.addColorStop(0.5, "#7b8cff");
+          grad.addColorStop(1, "#d27bff");
+        } else {
+          grad.addColorStop(0, "rgba(165, 180, 252, 0.42)");
+          grad.addColorStop(1, "rgba(123, 140, 255, 0.16)");
+        }
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.roundRect(x, y, barW, amp, 4);
+        ctx.fill();
+      }
+    }
+
+    drawWave(lastPeaks, 0.38);
+
+    chips.forEach((chip) => {
+      chip.addEventListener("click", () => {
+        chips.forEach((c) => c.setAttribute("aria-pressed", "false"));
+        chip.setAttribute("aria-pressed", "true");
+        active = {
+          name: chip.dataset.name || "Aria",
+          pitch: parseFloat(chip.dataset.pitch || "208"),
+          warmth: parseFloat(chip.dataset.warmth || "0.28"),
+          clarity: parseFloat(chip.dataset.clarity || "0.52"),
+          style: parseFloat(chip.dataset.style || "0.48"),
+        };
+        if (engineLabel) {
+          engineLabel.textContent = `Voice: ${active.name} (${active.pitch} Hz) · Click Synthesize`;
+        }
+      });
+    });
+
+    // Warm WASM on first pointer/focus intent so initial page load has zero TBT
+    let warmed = false;
+    const warmWasm = () => {
+      if (warmed) return;
+      warmed = true;
+      loadRustDSP().then((exp) => {
+        if (exp && engineLabel) {
+          engineLabel.textContent = `Rust WASM DSP v1.0 active · Voice: ${active.name}`;
+        }
+      });
+    };
+    const showcaseEl = document.querySelector(".hero-showcase");
+    showcaseEl?.addEventListener("pointerenter", warmWasm, { once: true, passive: true });
+    showcaseEl?.addEventListener("focusin", warmWasm, { once: true, passive: true });
+
+    playBtn?.addEventListener("click", async () => {
+      if (!audioEl || !textEl) return;
+      playBtn.disabled = true;
+      const orig = playBtn.innerHTML;
+      playBtn.textContent = "Synthesizing...";
+      try {
+        const res = await synthesizePreviewWasm({
+          text: textEl.value || "Hello from ilevenlabs.",
+          pitchHz: active.pitch,
+          warmth: active.warmth,
+          clarity: active.clarity,
+          style: active.style,
+        });
+        if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
+        lastBlobUrl = res.wavUrl;
+        lastPeaks = res.peaks;
+        drawWave(lastPeaks, 0);
+        if (meterEl) meterEl.textContent = `${res.rmsDbfs} dBFS · ${res.durationS.toFixed(1)}s`;
+        if (engineLabel) {
+          engineLabel.textContent = `Rendered via ${res.engine === "rust-wasm" ? "Rust WASM DSP" : "local DSP"} · ${active.name}`;
+        }
+        audioEl.src = res.wavUrl;
+        await audioEl.play();
+      } catch {
+        if (engineLabel) engineLabel.textContent = "Preview ready — press play to listen.";
+      } finally {
+        playBtn.disabled = false;
+        playBtn.innerHTML = orig;
+      }
+    });
+
+    audioEl?.addEventListener("timeupdate", () => {
+      if (audioEl.duration > 0) {
+        drawWave(lastPeaks, audioEl.currentTime / audioEl.duration);
+      }
+    });
+    audioEl?.addEventListener("ended", () => drawWave(lastPeaks, 1));
+  </script>
+</BaseLayout>

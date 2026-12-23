@@ -1,0 +1,24 @@
+# Python / Django
+.venv/
+__pycache__/
+*.py[cod]
+backend/db.sqlite3
+backend/media/
+backend/staticfiles/
+
+# Node / Astro
+node_modules/
+frontend/dist/
+frontend/.astro/
+
+# Rust
+rust-dsp/target/
+
+# Env & secrets
+.env
+.env.*
+!.env.example
+
+# OS / editors
+.DS_Store
+*.log
