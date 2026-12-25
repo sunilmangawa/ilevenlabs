@@ -771,14 +771,12 @@ input[type="range"] {
 .voice-item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 11px 12px;
+  gap: 10px;
+  padding: 10px 12px;
   border-radius: 14px;
   border: 1px solid var(--border);
   background: var(--surface-soft);
-  cursor: pointer;
   transition: border-color 0.2s ease, background 0.2s ease;
-  text-align: left;
   width: 100%;
 }
 
@@ -786,6 +784,45 @@ input[type="range"] {
 .voice-item[data-active="true"] {
   border-color: rgba(123, 140, 255, 0.65);
   background: rgba(123, 140, 255, 0.14);
+}
+
+.voice-select-btn {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.filter-pill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.filter-pill:hover,
+.filter-pill[aria-pressed="true"] {
+  color: #ffffff;
+  border-color: rgba(123, 140, 255, 0.65);
+  background: linear-gradient(135deg, rgba(79, 91, 255, 0.85), rgba(8, 145, 178, 0.85));
 }
 
 .avatar-orb {

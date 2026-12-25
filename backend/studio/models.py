@@ -27,6 +27,8 @@ class VoiceProfile(models.Model):
 
     # Acoustic & DSP voice traits (used by both Rust WASM DSP and Python engine)
     pitch_hz = models.FloatField(default=155.0)
+    neural_voice = models.CharField(max_length=80, default="en-US-AriaNeural")
+    pitch_offset_hz = models.IntegerField(default=0)
     stability = models.FloatField(default=0.68)
     similarity = models.FloatField(default=0.80)
     style = models.FloatField(default=0.35)

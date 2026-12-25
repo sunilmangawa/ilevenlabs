@@ -3,10 +3,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import GlassIcon from "../components/GlassIcon.astro";
 
 const demoVoices = [
-  { id: "aria", name: "Aria", tag: "Conversational", pitch: 208, hue: 205, warmth: 0.28, clarity: 0.52, style: 0.48 },
-  { id: "orion", name: "Orion", tag: "Cinematic", pitch: 108, hue: 245, warmth: 0.55, clarity: 0.38, style: 0.34 },
-  { id: "kavya", name: "Kavya", tag: "Multilingual", pitch: 196, hue: 175, warmth: 0.38, clarity: 0.46, style: 0.42 },
-  { id: "nova", name: "Nova", tag: "Character", pitch: 228, hue: 330, warmth: 0.18, clarity: 0.58, style: 0.72 },
+  { id: "v_aria_studio", name: "Aria", role: "Female · US", pitch: 208, hue: 205, gender: "female", age: "young" },
+  { id: "v_christopher_auth", name: "Christopher", role: "Male · US", pitch: 106, hue: 240, gender: "male", age: "adult" },
+  { id: "v_ana_kid_girl", name: "Ana (Kid Girl)", role: "Kid · Girl", pitch: 275, hue: 328, gender: "female", age: "kids" },
+  { id: "v_leo_kid_boy", name: "Leo (Kid Boy)", role: "Kid · Boy", pitch: 252, hue: 195, gender: "male", age: "kids" },
+  { id: "v_neerja_in", name: "Neerja", role: "Female · IN", pitch: 206, hue: 175, gender: "female", age: "young" },
+  { id: "v_orion_narrator", name: "Orion", role: "Male · UK", pitch: 108, hue: 252, gender: "male", age: "adult" },
 ];
 
 const features = [
@@ -112,8 +114,8 @@ const archPillars = [
           <div style="display:flex; align-items:center; gap:10px;">
             <GlassIcon name="wave" tone="indigo" size="sm" />
             <div>
-              <strong style="font-size:0.96rem;">Live Rust WASM Voice Preview</strong>
-              <div class="meta-sm" id="hero-engine-label">Ready · Local DSP engine on standby</div>
+              <strong style="font-size:0.96rem;">Live Neural Voice Preview</strong>
+              <div class="meta-sm" id="hero-engine-label">37 Male, Female &amp; Kids voices · Rust WASM waveform analysis</div>
             </div>
           </div>
 
@@ -125,9 +127,8 @@ const archPillars = [
                 aria-pressed={idx === 0 ? "true" : "false"}
                 data-voice-id={v.id}
                 data-pitch={v.pitch}
-                data-warmth={v.warmth}
-                data-clarity={v.clarity}
-                data-style={v.style}
+                data-gender={v.gender}
+                data-age={v.age}
                 data-name={v.name}
               >
                 <span class="chip-orb" style={`background: hsl(${v.hue}, 82%, 66%);`} aria-hidden="true"></span>
@@ -247,7 +248,7 @@ const archPillars = [
   </section>
 
   <script>
-    import { synthesizePreviewWasm, loadRustDSP } from "../lib/dsp";
+    import { analyzeAudioWithWasm, loadRustDSP, speakBrowserVoice } from "../lib/dsp";
 
     const canvas = document.getElementById("hero-wave-canvas") as HTMLCanvasElement | null;
     const playBtn = document.getElementById("hero-play-btn") as HTMLButtonElement | null;
@@ -258,11 +259,11 @@ const archPillars = [
     const chips = Array.from(document.querySelectorAll<HTMLButtonElement>(".voice-chip"));
 
     let active = {
+      id: "v_aria_studio",
       name: "Aria",
       pitch: 208,
-      warmth: 0.28,
-      clarity: 0.52,
-      style: 0.48,
+      gender: "female",
+      age: "young",
     };
     let lastPeaks: number[] = Array.from({ length: 64 }, (_, i) =>
       0.22 + 0.65 * Math.abs(Math.sin(i * 0.28) * Math.cos(i * 0.09))
@@ -309,14 +310,14 @@ const archPillars = [
         chips.forEach((c) => c.setAttribute("aria-pressed", "false"));
         chip.setAttribute("aria-pressed", "true");
         active = {
+          id: chip.dataset.voiceId || "v_aria_studio",
           name: chip.dataset.name || "Aria",
           pitch: parseFloat(chip.dataset.pitch || "208"),
-          warmth: parseFloat(chip.dataset.warmth || "0.28"),
-          clarity: parseFloat(chip.dataset.clarity || "0.52"),
-          style: parseFloat(chip.dataset.style || "0.48"),
+          gender: chip.dataset.gender || "female",
+          age: chip.dataset.age || "young",
         };
         if (engineLabel) {
-          engineLabel.textContent = `Voice: ${active.name} (${active.pitch} Hz) · Click Synthesize`;
+          engineLabel.textContent = `Voice selected: ${active.name} · Click Synthesize Preview`;
         }
       });
     });
@@ -326,11 +327,7 @@ const archPillars = [
     const warmWasm = () => {
       if (warmed) return;
       warmed = true;
-      loadRustDSP().then((exp) => {
-        if (exp && engineLabel) {
-          engineLabel.textContent = `Rust WASM DSP v1.0 active · Voice: ${active.name}`;
-        }
-      });
+      loadRustDSP();
     };
     const showcaseEl = document.querySelector(".hero-showcase");
     showcaseEl?.addEventListener("pointerenter", warmWasm, { once: true, passive: true });
@@ -338,29 +335,53 @@ const archPillars = [
 
     playBtn?.addEventListener("click", async () => {
       if (!audioEl || !textEl) return;
+      const text = textEl.value.trim() || "Hello from ilevenlabs.";
       playBtn.disabled = true;
       const orig = playBtn.innerHTML;
-      playBtn.textContent = "Synthesizing...";
+      playBtn.textContent = "Synthesizing…";
       try {
-        const res = await synthesizePreviewWasm({
-          text: textEl.value || "Hello from ilevenlabs.",
-          pitchHz: active.pitch,
-          warmth: active.warmth,
-          clarity: active.clarity,
-          style: active.style,
+        const resp = await fetch("/api/v1/audio/speech", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: "ileven_multilingual_v2",
+            voice: active.id,
+            input: text,
+          }),
         });
-        if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
-        lastBlobUrl = res.wavUrl;
-        lastPeaks = res.peaks;
-        drawWave(lastPeaks, 0);
-        if (meterEl) meterEl.textContent = `${res.rmsDbfs} dBFS · ${res.durationS.toFixed(1)}s`;
-        if (engineLabel) {
-          engineLabel.textContent = `Rendered via ${res.engine === "rust-wasm" ? "Rust WASM DSP" : "local DSP"} · ${active.name}`;
+        const engineUsed = resp.headers.get("X-Ilevenlabs-Engine") || "neural_tts";
+        if (!resp.ok || engineUsed.includes("offline")) {
+          // Offline / unavailable: speak with crisp browser OS voice instead of weird synthetic tones
+          const ok = speakBrowserVoice(text, {
+            pitchHz: active.pitch,
+            gender: active.gender,
+            ageGroup: active.age,
+          });
+          if (engineLabel) {
+            engineLabel.textContent = ok
+              ? `Speaking via Browser Speech Engine · ${active.name}`
+              : "Network unavailable for neural speech.";
+          }
+          return;
         }
-        audioEl.src = res.wavUrl;
+        const buf = await resp.arrayBuffer();
+        const ctype = resp.headers.get("Content-Type") || "audio/mpeg";
+        const blob = new Blob([buf], { type: ctype });
+        if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
+        lastBlobUrl = URL.createObjectURL(blob);
+
+        const analysis = await analyzeAudioWithWasm(buf, 64);
+        lastPeaks = analysis.peaks;
+        drawWave(lastPeaks, 0);
+        if (meterEl) meterEl.textContent = `${analysis.rmsDbfs} dBFS · ${analysis.durationS.toFixed(1)}s`;
+        if (engineLabel) {
+          engineLabel.textContent = `Neural Human Speech (${analysis.engine}) · ${active.name}`;
+        }
+        audioEl.src = lastBlobUrl;
         await audioEl.play();
       } catch {
-        if (engineLabel) engineLabel.textContent = "Preview ready — press play to listen.";
+        speakBrowserVoice(text, { pitchHz: active.pitch, gender: active.gender, ageGroup: active.age });
+        if (engineLabel) engineLabel.textContent = `Browser Speech Preview · ${active.name}`;
       } finally {
         playBtn.disabled = false;
         playBtn.innerHTML = orig;

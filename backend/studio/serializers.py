@@ -27,6 +27,8 @@ class VoiceProfileSerializer(serializers.ModelSerializer):
             "age_group",
             "use_case",
             "pitch_hz",
+            "neural_voice",
+            "pitch_offset_hz",
             "stability",
             "similarity",
             "style",

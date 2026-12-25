@@ -137,7 +137,7 @@ const tabs = [
                 Generate Speech
               </button>
               <button id="btn-wasm-preview" class="btn btn--lg" type="button">
-                Instant WASM Preview
+                Quick Browser Speak
               </button>
             </div>
 
@@ -147,15 +147,22 @@ const tabs = [
           </div>
 
           <aside class="glass-panel panel-pad">
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
               <h2 style="margin:0; font-size:1.05rem;">Voice Library</h2>
               <span id="voice-count" class="meta-sm">0 voices</span>
             </div>
+            <div class="filter-pills" role="group" aria-label="Filter voices by demographic">
+              <button type="button" class="filter-pill" data-vfilter="all" aria-pressed="true">All</button>
+              <button type="button" class="filter-pill" data-vfilter="female" aria-pressed="false">Female</button>
+              <button type="button" class="filter-pill" data-vfilter="male" aria-pressed="false">Male</button>
+              <button type="button" class="filter-pill" data-vfilter="kids" aria-pressed="false">Kids</button>
+              <button type="button" class="filter-pill" data-vfilter="cloned" aria-pressed="false">Cloned</button>
+            </div>
             <div class="field">
               <label class="sr-only" for="voice-search">Search voices</label>
-              <input id="voice-search" class="input" type="search" placeholder="Search voices…" />
+              <input id="voice-search" class="input" type="search" placeholder="Search name, accent, language…" />
             </div>
-            <div id="voice-list" class="voice-list" role="listbox" aria-label="Available voices"></div>
+            <div id="voice-list" class="voice-list" role="region" aria-label="Available voices"></div>
           </aside>
         </div>
       </div>
@@ -185,6 +192,25 @@ const tabs = [
                   <option value="es">Spanish</option>
                   <option value="fr">French</option>
                   <option value="ja">Japanese</option>
+                </select>
+              </div>
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label for="clone-gender">Voice Gender</label>
+                <select id="clone-gender" class="select">
+                  <option value="female">Female</option>
+                  <option value="male">Male</option>
+                  <option value="neutral">Neutral</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="clone-age">Age Group</label>
+                <select id="clone-age" class="select">
+                  <option value="adult">Adult</option>
+                  <option value="young">Young Adult</option>
+                  <option value="kids">Kid / Child</option>
+                  <option value="senior">Senior</option>
                 </select>
               </div>
             </div>
@@ -225,13 +251,22 @@ const tabs = [
                 <input id="design-name" class="input" required value="Aurora Host" />
               </div>
               <div class="field">
-                <label for="design-gender">Voice Profile</label>
+                <label for="design-gender">Voice Gender</label>
                 <select id="design-gender" class="select">
                   <option value="female">Female</option>
                   <option value="male">Male</option>
                   <option value="neutral">Neutral / Androgynous</option>
                 </select>
               </div>
+            </div>
+            <div class="field">
+              <label for="design-age">Age Group</label>
+              <select id="design-age" class="select">
+                <option value="adult">Adult</option>
+                <option value="young">Young Adult</option>
+                <option value="kids">Kid / Child</option>
+                <option value="senior">Senior</option>
+              </select>
             </div>
 
             <div class="row-2">
@@ -257,7 +292,7 @@ const tabs = [
             </div>
 
             <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:6px;">
-              <button id="btn-design-audition" class="btn btn--lg" type="button">Audition in WASM</button>
+              <button id="btn-design-audition" class="btn btn--lg" type="button">Audition Voice</button>
               <button class="btn btn--primary btn--lg" type="submit">Save to Voice Library</button>
             </div>
           </form>
@@ -418,7 +453,7 @@ const tabs = [
   </div>
 
   <script>
-    import { synthesizePreviewWasm } from "../lib/dsp";
+    import { speakBrowserVoice } from "../lib/dsp";
 
     interface Voice {
       id: string;
@@ -427,6 +462,9 @@ const tabs = [
       category: string;
       accent: string;
       language: string;
+      language_code: string;
+      gender: string;
+      age_group: string;
       pitch_hz: number;
       stability: number;
       similarity: number;
@@ -457,12 +495,14 @@ const tabs = [
       dock.hidden = false;
       if (t) t.textContent = title;
       if (m) m.textContent = meta;
-      if (dl) dl.href = url;
+      if (dl) {
+        dl.href = url;
+        dl.download = url.endsWith(".wav") ? "ilevenlabs-audio.wav" : "ilevenlabs-speech.mp3";
+      }
       audio.src = url;
       audio.play().catch(() => {});
     }
 
-    // Safe HTML escape to prevent XSS on user-entered text
     function esc(s: string): string {
       return s
         .replaceAll("&", "&amp;")
@@ -472,7 +512,6 @@ const tabs = [
         .replaceAll("'", "&#39;");
     }
 
-    // Tabs
     const tabBtns = Array.from(document.querySelectorAll<HTMLButtonElement>(".tab-btn"));
     const panels = Array.from(document.querySelectorAll<HTMLElement>(".tab-panel"));
     function activateTab(id: string) {
@@ -490,29 +529,49 @@ const tabs = [
     const initialHash = location.hash.replace("#", "");
     if (initialHash) activateTab(initialHash);
 
-    // State
     let voices: Voice[] = [];
     let selectedVoiceId = "";
+    let activeFilter = "all";
+
+    function matchesFilter(v: Voice): boolean {
+      if (activeFilter === "all") return true;
+      if (activeFilter === "kids") return v.age_group === "kids";
+      if (activeFilter === "cloned") return v.category === "cloned";
+      if (activeFilter === "female") return v.gender === "female" && v.age_group !== "kids";
+      if (activeFilter === "male") return v.gender === "male" && v.age_group !== "kids";
+      return true;
+    }
 
     function renderVoices(filter = "") {
       const list = document.getElementById("voice-list");
       const countEl = document.getElementById("voice-count");
       if (!list) return;
       const q = filter.trim().toLowerCase();
-      const filtered = q
-        ? voices.filter((v) => v.name.toLowerCase().includes(q) || v.accent.toLowerCase().includes(q) || v.category.toLowerCase().includes(q))
-        : voices;
+      const filtered = voices.filter((v) => {
+        if (!matchesFilter(v)) return false;
+        if (!q) return true;
+        return (
+          v.name.toLowerCase().includes(q) ||
+          v.accent.toLowerCase().includes(q) ||
+          v.language.toLowerCase().includes(q) ||
+          v.gender.toLowerCase().includes(q) ||
+          v.age_group.toLowerCase().includes(q)
+        );
+      });
       if (countEl) countEl.textContent = `${filtered.length} voices`;
       list.innerHTML = filtered
         .map(
           (v) => `
-        <button type="button" class="voice-item" role="option" data-voice-select="${esc(v.id)}" data-active="${v.id === selectedVoiceId}" aria-selected="${v.id === selectedVoiceId}">
-          <span class="avatar-orb" style="background: linear-gradient(135deg, hsl(${v.color_hue},82%,62%), hsl(${(v.color_hue + 48) % 360},78%,48%));">${esc(v.name[0] || "V")}</span>
-          <span style="flex:1; min-width:0;">
-            <strong style="display:block; font-size:0.93rem;">${esc(v.name)} <span class="meta-sm">· ${esc(v.category)}</span></strong>
-            <span class="meta-sm" style="display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(v.language)} · ${esc(v.accent)}</span>
-          </span>
-        </button>`
+        <div class="voice-item" data-active="${v.id === selectedVoiceId}">
+          <button type="button" class="voice-select-btn" data-voice-select="${esc(v.id)}" aria-pressed="${v.id === selectedVoiceId}">
+            <span class="avatar-orb" style="background: linear-gradient(135deg, hsl(${v.color_hue},82%,62%), hsl(${(v.color_hue + 48) % 360},78%,48%));">${esc(v.name[0] || "V")}</span>
+            <span style="flex:1; min-width:0;">
+              <strong style="display:block; font-size:0.93rem;">${esc(v.name)}</strong>
+              <span class="meta-sm" style="display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(v.age_group === "kids" ? "Kids" : v.gender)} · ${esc(v.language)} · ${esc(v.accent)}</span>
+            </span>
+          </button>
+          <button type="button" class="btn btn--sm" data-voice-preview="${esc(v.id)}" data-voice-title="${esc(v.name)}" aria-label="Preview ${esc(v.name)}">▶</button>
+        </div>`
         )
         .join("");
 
@@ -522,7 +581,25 @@ const tabs = [
           renderVoices((document.getElementById("voice-search") as HTMLInputElement | null)?.value || "");
         });
       });
+
+      list.querySelectorAll<HTMLButtonElement>("[data-voice-preview]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const vid = btn.dataset.voicePreview;
+          const vname = btn.dataset.voiceTitle || "Voice";
+          if (vid) playInDock(`/api/voices/${encodeURIComponent(vid)}/preview/`, `${vname} Preview`, "Neural Speech Sample");
+        });
+      });
     }
+
+    document.querySelectorAll<HTMLButtonElement>("[data-vfilter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeFilter = btn.dataset.vfilter || "all";
+        document.querySelectorAll<HTMLButtonElement>("[data-vfilter]").forEach((b) =>
+          b.setAttribute("aria-pressed", b === btn ? "true" : "false")
+        );
+        renderVoices((document.getElementById("voice-search") as HTMLInputElement | null)?.value || "");
+      });
+    });
 
     function renderPeaks(peaks: number[]): string {
       const bars = (peaks.length ? peaks : [0.2, 0.5, 0.8, 0.4, 0.65, 0.3, 0.75, 0.5]).slice(0, 48);
@@ -576,8 +653,8 @@ const tabs = [
             <p style="margin:6px 0; font-size:0.9rem; color:var(--text-muted);">${esc(g.text.slice(0, 140))}${g.text.length > 140 ? "…" : ""}</p>
             ${renderPeaks(g.waveform_peaks || [])}
             <div style="display:flex; gap:8px;">
-              <button type="button" class="btn btn--sm" data-play-url="${esc(g.audio_url || "")}" data-play-title="${esc(g.voice_name)}" data-play-meta="${(g.duration_ms / 1000).toFixed(1)}s WAV">Play</button>
-              ${g.audio_url ? `<a class="btn btn--sm" href="${esc(g.audio_url)}" download="${esc(g.id)}.wav">WAV</a>` : ""}
+              <button type="button" class="btn btn--sm" data-play-url="${esc(g.audio_url || "")}" data-play-title="${esc(g.voice_name)}" data-play-meta="${(g.duration_ms / 1000).toFixed(1)}s · ${esc(g.engine_used)}">Play</button>
+              ${g.audio_url ? `<a class="btn btn--sm" href="${esc(g.audio_url)}" download="${esc(g.id)}.${g.audio_url.endsWith(".wav") ? "wav" : "mp3"}">Download</a>` : ""}
             </div>
           </div>
         `).join("");
@@ -698,20 +775,17 @@ const tabs = [
       }
     });
 
-    // Instant Rust WASM Preview
-    document.getElementById("btn-wasm-preview")?.addEventListener("click", async () => {
+    // Quick Browser Speak (crystal clear OS speech preview)
+    document.getElementById("btn-wasm-preview")?.addEventListener("click", () => {
       const voice = voices.find((v) => v.id === selectedVoiceId);
-      const res = await synthesizePreviewWasm({
-        text: ttsText?.value || "Preview",
+      const ok = speakBrowserVoice(ttsText?.value || "Hello from ilevenlabs.", {
         pitchHz: voice?.pitch_hz ?? 175,
-        warmth: voice?.warmth ?? 0.3,
-        clarity: voice?.clarity ?? 0.4,
-        style: Number((document.getElementById("tts-style") as HTMLInputElement).value),
-        stability: Number((document.getElementById("tts-stability") as HTMLInputElement).value),
-        reverb: voice?.reverb ?? 0.08,
+        speed: Number((document.getElementById("tts-speed") as HTMLInputElement).value),
+        gender: voice?.gender,
+        ageGroup: voice?.age_group,
+        lang: (document.getElementById("tts-lang") as HTMLSelectElement).value,
       });
-      playInDock(res.wavUrl, voice?.name || "WASM Preview", `${res.durationS.toFixed(1)}s · ${res.engine} · ${res.rmsDbfs} dBFS`);
-      toast(`Instant preview rendered via ${res.engine}`);
+      toast(ok ? `Speaking with browser engine (${voice?.name || "Default"})` : "Browser speech unavailable — click Generate Speech.");
     });
 
     // Clone Voice
@@ -721,6 +795,8 @@ const tabs = [
       fd.append("name", (document.getElementById("clone-name") as HTMLInputElement).value);
       fd.append("description", (document.getElementById("clone-desc") as HTMLInputElement).value);
       fd.append("language_code", (document.getElementById("clone-lang") as HTMLSelectElement).value);
+      fd.append("gender", (document.getElementById("clone-gender") as HTMLSelectElement).value);
+      fd.append("age_group", (document.getElementById("clone-age") as HTMLSelectElement).value);
       fd.append("consent_verified", (document.getElementById("clone-consent") as HTMLInputElement).checked ? "true" : "false");
       const fileInput = document.getElementById("clone-file") as HTMLInputElement;
       if (fileInput.files?.[0]) fd.append("sample_file", fileInput.files[0]);
@@ -738,14 +814,26 @@ const tabs = [
 
     // Design Voice Audition & Save
     document.getElementById("btn-design-audition")?.addEventListener("click", async () => {
-      const res = await synthesizePreviewWasm({
-        text: "Testing your newly designed voice directly in Rust WebAssembly.",
-        pitchHz: Number((document.getElementById("design-pitch") as HTMLInputElement).value),
-        warmth: Number((document.getElementById("design-warmth") as HTMLInputElement).value),
-        clarity: Number((document.getElementById("design-clarity") as HTMLInputElement).value),
-        reverb: Number((document.getElementById("design-reverb") as HTMLInputElement).value),
-      });
-      playInDock(res.wavUrl, (document.getElementById("design-name") as HTMLInputElement).value, `${res.engine} audition`);
+      const gender = (document.getElementById("design-gender") as HTMLSelectElement).value;
+      const age = (document.getElementById("design-age") as HTMLSelectElement).value;
+      const pitch = Number((document.getElementById("design-pitch") as HTMLInputElement).value);
+      const name = (document.getElementById("design-name") as HTMLInputElement).value || "Designed Voice";
+      try {
+        const resp = await fetch("/api/v1/audio/speech", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            voice: age === "kids" ? (gender === "male" ? "v_leo_kid_boy" : "v_ana_kid_girl") : (gender === "male" ? "v_christopher_auth" : "v_ava_multi"),
+            input: `Hello! I am ${name}, your custom designed voice on ilevenlabs.`,
+          }),
+        });
+        if (resp.ok) {
+          const url = URL.createObjectURL(await resp.blob());
+          playInDock(url, name, "Neural Audition");
+          return;
+        }
+      } catch {}
+      speakBrowserVoice(`Hello! I am ${name}.`, { pitchHz: pitch, gender, ageGroup: age });
     });
 
     document.getElementById("design-form")?.addEventListener("submit", async (e) => {
@@ -757,6 +845,7 @@ const tabs = [
           body: JSON.stringify({
             name: (document.getElementById("design-name") as HTMLInputElement).value,
             gender: (document.getElementById("design-gender") as HTMLSelectElement).value,
+            age_group: (document.getElementById("design-age") as HTMLSelectElement).value,
             pitch_hz: Number((document.getElementById("design-pitch") as HTMLInputElement).value),
             warmth: Number((document.getElementById("design-warmth") as HTMLInputElement).value),
             clarity: Number((document.getElementById("design-clarity") as HTMLInputElement).value),

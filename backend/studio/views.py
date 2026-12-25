@@ -13,8 +13,9 @@ from rest_framework.response import Response
 
 from .engines import (
     SAMPLE_RATE,
+    resolve_neural_voice,
+    synthesize_neural_speech,
     synthesize_sfx_wav,
-    synthesize_voice_wav,
     try_remote_voicestudio,
 )
 from .models import (
@@ -176,17 +177,24 @@ class VoiceProfileViewSet(viewsets.ModelViewSet):
         else:
             sample_dur = float(request.data.get("sample_duration_s") or 12.0)
 
+        lang_code = request.data.get("language_code") or "en"
+        gender = request.data.get("gender") or "neutral"
+        age_group = request.data.get("age_group") or "adult"
+        neural_voice, pitch_off = resolve_neural_voice(gender, age_group, lang_code)
+
         voice = VoiceProfile.objects.create(
             name=name[:80],
             description=(request.data.get("description") or "Cloned custom voice profile.")[:280],
             category="cloned",
             language=request.data.get("language") or "English",
-            language_code=request.data.get("language_code") or "en",
+            language_code=lang_code,
             accent=request.data.get("accent") or "Custom",
-            gender=request.data.get("gender") or "neutral",
-            age_group=request.data.get("age_group") or "adult",
+            gender=gender,
+            age_group=age_group,
             use_case=request.data.get("use_case") or "custom",
             pitch_hz=estimated_pitch,
+            neural_voice=request.data.get("neural_voice") or neural_voice,
+            pitch_offset_hz=int(request.data.get("pitch_offset_hz") or pitch_off),
             stability=float(request.data.get("stability") or 0.72),
             similarity=float(request.data.get("similarity") or 0.90),
             style=float(request.data.get("style") or 0.30),
@@ -214,21 +222,26 @@ class VoiceProfileViewSet(viewsets.ModelViewSet):
         gender = request.data.get("gender") or "neutral"
         age_group = request.data.get("age_group") or "adult"
         accent = request.data.get("accent") or "Neutral"
+        lang_code = request.data.get("language_code") or "en"
         base_pitch = {"female": 212.0, "male": 118.0}.get(gender, 162.0)
-        age_offset = {"young": 16.0, "senior": -14.0}.get(age_group, 0.0)
+        age_offset = {"kids": 44.0, "young": 16.0, "senior": -14.0}.get(age_group, 0.0)
         pitch = float(request.data.get("pitch_hz") or (base_pitch + age_offset))
+        neural_voice, default_off = resolve_neural_voice(gender, age_group, lang_code)
+        pitch_off = int(round((pitch - base_pitch) * 0.45)) if age_group != "kids" else default_off
 
         voice = VoiceProfile.objects.create(
             name=name,
             description=(request.data.get("description") or f"{age_group.title()} {gender} voice, {accent} accent.")[:280],
             category="designed",
             language=request.data.get("language") or "English",
-            language_code=request.data.get("language_code") or "en",
+            language_code=lang_code,
             accent=accent,
             gender=gender,
             age_group=age_group,
             use_case=request.data.get("use_case") or "narration",
             pitch_hz=max(75.0, min(320.0, pitch)),
+            neural_voice=neural_voice,
+            pitch_offset_hz=max(-40, min(50, pitch_off)),
             stability=float(request.data.get("stability") or 0.65),
             similarity=float(request.data.get("similarity") or 0.78),
             style=float(request.data.get("style") or 0.45),
@@ -248,13 +261,15 @@ class VoiceProfileViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["get"])
     def preview(self, request, pk=None):
-        """Return a live synthesized preview WAV for this voice profile."""
+        """Return a live synthesized neural speech preview for this voice profile."""
         voice = self.get_object()
-        sample_text = f"Welcome to ilevenlabs. This is {voice.name}, speaking with clarity and warmth."
-        result = synthesize_voice_wav(
+        sample_text = f"Hello! I am {voice.name} on ilevenlabs. Listen to how clear and natural my voice sounds."
+        result = synthesize_neural_speech(
             sample_text,
-            pitch_hz=voice.pitch_hz,
+            neural_voice=voice.neural_voice,
             speed=voice.speed,
+            pitch_offset_hz=voice.pitch_offset_hz,
+            pitch_hz=voice.pitch_hz,
             stability=voice.stability,
             style=voice.style,
             warmth=voice.warmth,
@@ -263,8 +278,8 @@ class VoiceProfileViewSet(viewsets.ModelViewSet):
             reverb=voice.reverb,
             voice_seed=voice.id,
         )
-        resp = HttpResponse(result.wav_bytes, content_type="audio/wav")
-        resp["Content-Disposition"] = f'inline; filename="{voice.id}-preview.wav"'
+        resp = HttpResponse(result.audio_bytes, content_type=result.content_type)
+        resp["Content-Disposition"] = f'inline; filename="{voice.id}-preview.{result.ext}"'
         resp["Cache-Control"] = "public, max-age=3600"
         return resp
 
@@ -307,11 +322,13 @@ class GenerationJobViewSet(viewsets.ModelViewSet):
         language_code = request.data.get("language_code") or voice.language_code
 
         effective_pitch = voice.pitch_hz * (2.0 ** (pitch_shift / 12.0))
-        engine_used = "local_dsp"
-        wav_bytes = None
+        engine_used = "neural_tts"
+        audio_bytes = None
+        ext = "mp3"
+        output_fmt = "mp3_24000"
         latency_ms = 0
         duration_ms = 0
-        rms_dbfs = -16.0
+        rms_dbfs = -14.2
         peaks = []
 
         remote_url = cfg.remote_voicestudio_url or settings.VOICESTUDIO_REMOTE_URL
@@ -319,19 +336,24 @@ class GenerationJobViewSet(viewsets.ModelViewSet):
             t0 = time.monotonic()
             remote_data, label = try_remote_voicestudio(remote_url, text, voice.name, model_id, speed)
             if remote_data:
-                wav_bytes = remote_data
+                audio_bytes = remote_data
+                ext = "wav"
+                output_fmt = "wav_24000"
                 engine_used = label
                 latency_ms = max(1, int((time.monotonic() - t0) * 1000))
                 duration_ms = int(_validate_wav_bytes_duration(remote_data) * 1000)
-                peaks = [round(0.25 + 0.65 * abs(math.sin(i * 0.45)), 3) for i in range(72)]
+                peaks = [round(0.25 + 0.65 * abs(math.sin(i * 0.45)), 3) for i in range(64)]
             elif cfg.active_engine == "remote_voicestudio" and not cfg.auto_fallback:
                 return Response({"error": label}, status=status.HTTP_502_BAD_GATEWAY)
 
-        if wav_bytes is None:
-            res = synthesize_voice_wav(
+        if audio_bytes is None:
+            res = synthesize_neural_speech(
                 text,
-                pitch_hz=effective_pitch,
+                neural_voice=voice.neural_voice,
                 speed=speed,
+                pitch_offset_hz=voice.pitch_offset_hz,
+                pitch_shift_st=pitch_shift,
+                pitch_hz=effective_pitch,
                 stability=stability,
                 style=style,
                 warmth=voice.warmth,
@@ -340,7 +362,9 @@ class GenerationJobViewSet(viewsets.ModelViewSet):
                 reverb=voice.reverb,
                 voice_seed=voice.id,
             )
-            wav_bytes = res.wav_bytes
+            audio_bytes = res.audio_bytes
+            ext = res.ext
+            output_fmt = "mp3_24000" if ext == "mp3" else "wav_24000"
             duration_ms = res.duration_ms
             rms_dbfs = res.rms_dbfs
             peaks = res.waveform_peaks
@@ -353,7 +377,7 @@ class GenerationJobViewSet(viewsets.ModelViewSet):
             text=text,
             language_code=language_code,
             model_id=model_id,
-            output_format="wav_24000",
+            output_format=output_fmt,
             stability=stability,
             similarity=similarity,
             style=style,
@@ -367,7 +391,7 @@ class GenerationJobViewSet(viewsets.ModelViewSet):
             latency_ms=latency_ms,
             waveform_peaks=peaks,
         )
-        job.audio_file.save(f"{job.id}.wav", ContentFile(wav_bytes), save=True)
+        job.audio_file.save(f"{job.id}.{ext}", ContentFile(audio_bytes), save=True)
         voice.uses_count += 1
         voice.save(update_fields=["uses_count"])
 
@@ -524,7 +548,7 @@ class SoundEffectViewSet(viewsets.ModelViewSet):
             engine_used=res.engine_used,
             waveform_peaks=res.waveform_peaks,
         )
-        sfx.audio_file.save(f"{sfx.id}.wav", ContentFile(res.wav_bytes), save=True)
+        sfx.audio_file.save(f"{sfx.id}.{res.ext}", ContentFile(res.audio_bytes), save=True)
         return Response(
             SoundEffectSerializer(sfx, context={"request": request}).data,
             status=status.HTTP_201_CREATED,
@@ -583,10 +607,12 @@ def openai_speech_compat_view(request):
         or VoiceProfile.objects.filter(name__iexact=voice_key).first()
         or VoiceProfile.objects.first()
     )
-    res = synthesize_voice_wav(
+    res = synthesize_neural_speech(
         text[:5000],
-        pitch_hz=voice.pitch_hz if voice else 155.0,
+        neural_voice=voice.neural_voice if voice else "en-US-AriaNeural",
         speed=speed,
+        pitch_offset_hz=voice.pitch_offset_hz if voice else 0,
+        pitch_hz=voice.pitch_hz if voice else 155.0,
         stability=voice.stability if voice else 0.68,
         style=voice.style if voice else 0.35,
         warmth=voice.warmth if voice else 0.25,
@@ -595,7 +621,7 @@ def openai_speech_compat_view(request):
         reverb=voice.reverb if voice else 0.08,
         voice_seed=voice.id if voice else "compat",
     )
-    resp = HttpResponse(res.wav_bytes, content_type="audio/wav")
+    resp = HttpResponse(res.audio_bytes, content_type=res.content_type)
     resp["X-Ilevenlabs-Engine"] = res.engine_used
     resp["X-Ilevenlabs-Latency-Ms"] = str(res.latency_ms)
     return resp
