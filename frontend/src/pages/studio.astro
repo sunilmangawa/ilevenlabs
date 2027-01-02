@@ -76,6 +76,7 @@ const tabs = [
                 <label for="tts-model">Model</label>
                 <select id="tts-model" class="select">
                   <option value="ileven_multilingual_v2">Ileven Multilingual v2</option>
+                  <option value="neutts_mini_1">NeuTTS Mini 1 (37M Edge / Space + Cloning)</option>
                   <option value="ileven_flash_v2_5">Ileven Flash v2.5 (~75ms)</option>
                   <option value="ileven_turbo_v2">Ileven Turbo v2</option>
                   <option value="omnivoice_local_bridge">VoiceStudio Local Bridge (OmniVoice)</option>
@@ -135,6 +136,9 @@ const tabs = [
             <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:8px;">
               <button id="btn-generate" class="btn btn--primary btn--lg" type="button">
                 Generate Speech
+              </button>
+              <button id="btn-stream-generate" class="btn btn--lg" type="button">
+                Stream Chunks (SSE)
               </button>
               <button id="btn-wasm-preview" class="btn btn--lg" type="button">
                 Quick Browser Speak
@@ -219,8 +223,16 @@ const tabs = [
               <input id="clone-desc" class="input" placeholder="Warm baritone recorded on studio condenser mic" />
             </div>
             <div class="field">
-              <label for="clone-file">Reference Audio Sample (optional for quick profile, max 20 MB)</label>
+              <label for="clone-file">Reference Audio Sample (3–20s WAV/MP3 for zero-shot cloning, max 20 MB)</label>
               <input id="clone-file" class="input" type="file" accept="audio/*" />
+            </div>
+            <div class="field">
+              <label for="clone-ref-text">Reference Transcript (exact words spoken in sample — enables NeuTTS Mini 1 zero-shot cloning)</label>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <input id="clone-ref-text" class="input" style="flex:1; min-width:220px;" placeholder="e.g. Hello everyone, welcome to my studio." />
+                <button id="btn-clone-transcribe" class="btn btn--sm" type="button">Auto-Transcribe (TinyASR)</button>
+              </div>
+              <span id="clone-asr-status" class="meta-sm"></span>
             </div>
             <div class="field" style="flex-direction:row; align-items:flex-start; gap:10px;">
               <input id="clone-consent" type="checkbox" style="margin-top:4px; width:18px; height:18px;" />
@@ -322,6 +334,14 @@ const tabs = [
                 </div>
               </div>
               <div class="field">
+                <label for="dub-file">Source Audio / Video Clip (optional — extract transcript on-device via TinyASR)</label>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                  <input id="dub-file" class="input" style="flex:1; min-width:200px;" type="file" accept="audio/*,video/*" />
+                  <button id="btn-dub-transcribe" class="btn btn--sm" type="button">Extract via TinyASR</button>
+                </div>
+                <span id="dub-asr-status" class="meta-sm"></span>
+              </div>
+              <div class="field">
                 <label for="dub-script">Source Transcript</label>
                 <textarea id="dub-script" class="textarea" style="min-height:110px;">Every story deserves a human voice. Now you can dub across continents without leaving your studio.</textarea>
               </div>
@@ -342,20 +362,54 @@ const tabs = [
             <div style="display:flex; align-items:center; gap:12px; margin-bottom:14px;">
               <GlassIcon name="mic" tone="rose" size="md" />
               <div>
-                <h2 style="margin:0; font-size:1.25rem;">Live Dictation &amp; Transcription</h2>
-                <p class="meta-sm" style="margin:2px 0 0;">Use browser speech recognition or upload audio to archive diarized transcripts.</p>
+                <h2 style="margin:0; font-size:1.25rem;">TinyASR On-Device STT &amp; Live Dictation</h2>
+                <p class="meta-sm" style="margin:2px 0 0;">Powered by <strong>dkaraush/tinyasr</strong> (Rust WASM · INT4 Zipformer · Silero VAD · 75 languages). Audio never leaves your device.</p>
+              </div>
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label for="stt-title">Transcript Title</label>
+                <input id="stt-title" class="input" value="Voice Note" />
+              </div>
+              <div class="field">
+                <label for="stt-lang">Language (TinyLID Auto or Manual)</label>
+                <select id="stt-lang" class="select">
+                  <option value="auto">Auto-detect (TinyLID · 78 langs)</option>
+                  <option value="en">English (en)</option>
+                  <option value="hi">Hindi (hi)</option>
+                  <option value="es">Spanish (es)</option>
+                  <option value="fr">French (fr)</option>
+                  <option value="de">German (de)</option>
+                  <option value="ru">Russian (ru)</option>
+                  <option value="uk">Ukrainian (uk)</option>
+                  <option value="ja">Japanese (ja)</option>
+                  <option value="ko">Korean (ko)</option>
+                  <option value="zh-Hans">Chinese Simplified (zh)</option>
+                  <option value="ar">Arabic (ar)</option>
+                  <option value="pt">Portuguese (pt)</option>
+                  <option value="it">Italian (it)</option>
+                  <option value="bn">Bengali (bn)</option>
+                  <option value="ta">Tamil (ta)</option>
+                  <option value="tr">Turkish (tr)</option>
+                  <option value="vi">Vietnamese (vi)</option>
+                </select>
               </div>
             </div>
             <div class="field">
-              <label for="stt-title">Transcript Title</label>
-              <input id="stt-title" class="input" value="Voice Note" />
+              <label for="stt-file">Transcribe Audio / Video File On-Device (WAV, MP3, M4A, MP4, WebM)</label>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <input id="stt-file" class="input" style="flex:1; min-width:220px;" type="file" accept="audio/*,video/*" />
+                <button id="btn-tinyasr-file" class="btn btn--sm" type="button">Transcribe File (TinyASR)</button>
+              </div>
+              <span id="stt-asr-status" class="meta-sm">Ready · Models (~32 MB) download once and cache locally.</span>
             </div>
             <div class="field">
               <label for="stt-text">Captured Text</label>
-              <textarea id="stt-text" class="textarea" placeholder="Click Start Live Dictation or type your transcript…"></textarea>
+              <textarea id="stt-text" class="textarea" placeholder="Click TinyASR Live Mic, upload an audio/video file, or use Browser Dictate…"></textarea>
             </div>
             <div style="display:flex; gap:10px; flex-wrap:wrap;">
-              <button id="btn-dictate" class="btn btn--lg" type="button">Start Live Dictation</button>
+              <button id="btn-tinyasr-mic" class="btn btn--lg" type="button">TinyASR Live Mic</button>
+              <button id="btn-dictate" class="btn btn--lg" type="button">Browser Dictate</button>
               <button id="btn-save-transcript" class="btn btn--primary btn--lg" type="button">Save Transcript</button>
             </div>
           </div>
@@ -485,13 +539,24 @@ const tabs = [
       toastTimer = window.setTimeout(() => toastEl.classList.remove("is-open"), 3200);
     }
 
-    function playInDock(url: string, title: string, meta: string) {
+    let activeWordTimings: Array<{ text: string; start: number; end: number }> = [];
+    let activeJobId = "";
+
+    function playInDock(
+      url: string,
+      title: string,
+      meta: string,
+      jobId = "",
+      timings: Array<{ text: string; start: number; end: number }> = []
+    ) {
       const dock = document.getElementById("audio-dock");
       const audio = document.getElementById("dock-audio") as HTMLAudioElement | null;
       const t = document.getElementById("dock-title");
       const m = document.getElementById("dock-meta");
       const dl = document.getElementById("dock-download") as HTMLAnchorElement | null;
       if (!dock || !audio) return;
+      activeJobId = jobId;
+      activeWordTimings = timings;
       dock.hidden = false;
       if (t) t.textContent = title;
       if (m) m.textContent = meta;
@@ -502,6 +567,17 @@ const tabs = [
       audio.src = url;
       audio.play().catch(() => {});
     }
+
+    document.getElementById("dock-audio")?.addEventListener("timeupdate", (ev) => {
+      if (!activeJobId || !activeWordTimings.length) return;
+      const cur = (ev.target as HTMLAudioElement).currentTime;
+      const chips = document.querySelectorAll<HTMLButtonElement>(`[data-word-job="${activeJobId}"]`);
+      chips.forEach((c) => {
+        const s = parseFloat(c.dataset.start || "0");
+        const e = parseFloat(c.dataset.end || "0");
+        c.classList.toggle("is-active", cur >= s && cur <= e + 0.08);
+      });
+    });
 
     function esc(s: string): string {
       return s
@@ -639,12 +715,16 @@ const tabs = [
       const el = document.getElementById("history-list");
       if (!el) return;
       try {
-        const items = await apiFetch<Array<{ id: string; voice_name: string; text: string; audio_url: string; duration_ms: number; rms_dbfs: number; waveform_peaks: number[]; engine_used: string }>>("/api/generations/");
+        const items = await apiFetch<Array<{ id: string; voice_name: string; text: string; audio_url: string; duration_ms: number; rms_dbfs: number; waveform_peaks: number[]; word_timings: Array<{ text: string; start: number; end: number }>; engine_used: string }>>("/api/generations/");
         if (!items.length) {
           el.textContent = "No generations yet — synthesize your first clip above.";
           return;
         }
-        el.innerHTML = items.slice(0, 8).map((g) => `
+        el.innerHTML = items.slice(0, 8).map((g) => {
+          const wordsHtml = (g.word_timings || []).length
+            ? `<div class="word-track">${g.word_timings.slice(0, 36).map((w) => `<button type="button" class="word-chip" data-word-job="${esc(g.id)}" data-word-url="${esc(g.audio_url || "")}" data-word-title="${esc(g.voice_name)}" data-start="${w.start}" data-end="${w.end}">${esc(w.text)}</button>`).join("")}</div>`
+            : "";
+          return `
           <div class="history-item">
             <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
               <strong>${esc(g.voice_name)}</strong>
@@ -652,15 +732,32 @@ const tabs = [
             </div>
             <p style="margin:6px 0; font-size:0.9rem; color:var(--text-muted);">${esc(g.text.slice(0, 140))}${g.text.length > 140 ? "…" : ""}</p>
             ${renderPeaks(g.waveform_peaks || [])}
+            ${wordsHtml}
             <div style="display:flex; gap:8px;">
-              <button type="button" class="btn btn--sm" data-play-url="${esc(g.audio_url || "")}" data-play-title="${esc(g.voice_name)}" data-play-meta="${(g.duration_ms / 1000).toFixed(1)}s · ${esc(g.engine_used)}">Play</button>
+              <button type="button" class="btn btn--sm" data-play-id="${esc(g.id)}" data-play-url="${esc(g.audio_url || "")}" data-play-title="${esc(g.voice_name)}" data-play-meta="${(g.duration_ms / 1000).toFixed(1)}s · ${esc(g.engine_used)}">Play</button>
               ${g.audio_url ? `<a class="btn btn--sm" href="${esc(g.audio_url)}" download="${esc(g.id)}.${g.audio_url.endsWith(".wav") ? "wav" : "mp3"}">Download</a>` : ""}
             </div>
-          </div>
-        `).join("");
+          </div>`;
+        }).join("");
         el.querySelectorAll<HTMLButtonElement>("[data-play-url]").forEach((b) =>
           b.addEventListener("click", () => {
-            if (b.dataset.playUrl) playInDock(b.dataset.playUrl, b.dataset.playTitle || "Speech", b.dataset.playMeta || "WAV");
+            const job = items.find((x) => x.id === b.dataset.playId);
+            if (b.dataset.playUrl) {
+              playInDock(b.dataset.playUrl, b.dataset.playTitle || "Speech", b.dataset.playMeta || "Audio", job?.id || "", job?.word_timings || []);
+            }
+          })
+        );
+        el.querySelectorAll<HTMLButtonElement>("[data-word-job]").forEach((b) =>
+          b.addEventListener("click", () => {
+            const job = items.find((x) => x.id === b.dataset.wordJob);
+            const url = b.dataset.wordUrl;
+            const audio = document.getElementById("dock-audio") as HTMLAudioElement | null;
+            if (!url || !audio) return;
+            if (activeJobId !== b.dataset.wordJob) {
+              playInDock(url, b.dataset.wordTitle || "Speech", "Word-synced playback", job?.id || "", job?.word_timings || []);
+            }
+            audio.currentTime = parseFloat(b.dataset.start || "0");
+            audio.play().catch(() => {});
           })
         );
       } catch {}
@@ -743,14 +840,14 @@ const tabs = [
       renderVoices((e.target as HTMLInputElement).value);
     });
 
-    // Generate Speech via Django API
+    // Generate Speech via Django API (supports NeuTTS Mini 1 + Neural TTS + word timings)
     document.getElementById("btn-generate")?.addEventListener("click", async () => {
       const btn = document.getElementById("btn-generate") as HTMLButtonElement | null;
       if (!btn || !ttsText) return;
       btn.disabled = true;
       btn.textContent = "Generating…";
       try {
-        const job = await apiFetch<{ voice_name: string; audio_url: string; duration_ms: number; latency_ms: number; engine_used: string }>("/api/generations/", {
+        const job = await apiFetch<{ id: string; voice_name: string; audio_url: string; duration_ms: number; latency_ms: number; engine_used: string; word_timings: Array<{ text: string; start: number; end: number }> }>("/api/generations/", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -764,14 +861,77 @@ const tabs = [
             pitch_shift: Number((document.getElementById("tts-pitch") as HTMLInputElement).value),
           }),
         });
-        playInDock(job.audio_url, job.voice_name, `${(job.duration_ms / 1000).toFixed(1)}s · ${job.engine_used} (${job.latency_ms}ms)`);
-        toast(`Synthesized with ${job.voice_name} (${job.latency_ms}ms)`);
+        playInDock(job.audio_url, job.voice_name, `${(job.duration_ms / 1000).toFixed(1)}s · ${job.engine_used} (${job.latency_ms}ms)`, job.id, job.word_timings || []);
+        toast(`Synthesized with ${job.voice_name} via ${job.engine_used} (${job.latency_ms}ms)`);
         loadHistory();
       } catch (err) {
         toast(`Generation error: ${err instanceof Error ? err.message : "unknown"}`);
       } finally {
         btn.disabled = false;
         btn.textContent = "Generate Speech";
+      }
+    });
+
+    // Streaming Sentence-by-Sentence SSE Synthesis
+    document.getElementById("btn-stream-generate")?.addEventListener("click", async () => {
+      const btn = document.getElementById("btn-stream-generate") as HTMLButtonElement | null;
+      if (!btn || !ttsText) return;
+      btn.disabled = true;
+      btn.textContent = "Streaming…";
+      try {
+        const res = await fetch("/api/generations/stream/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            voice: selectedVoiceId || undefined,
+            text: ttsText.value,
+            model_id: (document.getElementById("tts-model") as HTMLSelectElement).value,
+            language_code: (document.getElementById("tts-lang") as HTMLSelectElement).value,
+            speed: Number((document.getElementById("tts-speed") as HTMLInputElement).value),
+          }),
+        });
+        const reader = res.body?.getReader();
+        if (!reader) throw new Error("Streaming unsupported");
+        const dec = new TextDecoder();
+        let buffer = "";
+        const queue: Array<{ url: string; label: string }> = [];
+        let playing = false;
+        const dockAudio = document.getElementById("dock-audio") as HTMLAudioElement | null;
+
+        const playNext = () => {
+          if (playing || !queue.length || !dockAudio) return;
+          const next = queue.shift()!;
+          playing = true;
+          playInDock(next.url, "Streaming Chunk", next.label);
+          dockAudio.onended = () => {
+            playing = false;
+            playNext();
+          };
+        };
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += dec.decode(value, { stream: true });
+          const frames = buffer.split("\n\n");
+          buffer = frames.pop() || "";
+          for (const frame of frames) {
+            const dataLine = frame.split("\n").find((l) => l.startsWith("data: "));
+            if (!dataLine) continue;
+            const ev = JSON.parse(dataLine.slice(6));
+            if (!ev.audio_base64) continue;
+            const bin = Uint8Array.from(atob(ev.audio_base64), (c) => c.charCodeAt(0));
+            const url = URL.createObjectURL(new Blob([bin], { type: ev.content_type || "audio/mpeg" }));
+            queue.push({ url, label: `Chunk ${ev.chunk_index + 1}/${ev.total_chunks} · ${ev.engine_used}` });
+            toast(`Streamed chunk ${ev.chunk_index + 1}/${ev.total_chunks}`);
+            playNext();
+          }
+        }
+      } catch (err) {
+        toast(`Stream error: ${err instanceof Error ? err.message : "failed"}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Stream Chunks (SSE)";
       }
     });
 
@@ -800,6 +960,8 @@ const tabs = [
       fd.append("consent_verified", (document.getElementById("clone-consent") as HTMLInputElement).checked ? "true" : "false");
       const fileInput = document.getElementById("clone-file") as HTMLInputElement;
       if (fileInput.files?.[0]) fd.append("sample_file", fileInput.files[0]);
+      const refText = (document.getElementById("clone-ref-text") as HTMLInputElement | null)?.value || "";
+      if (refText.trim()) fd.append("ref_transcript", refText.trim());
       try {
         const v = await apiFetch<Voice>("/api/voices/clone/", { method: "POST", body: fd });
         voices.unshift(v);
@@ -915,14 +1077,126 @@ const tabs = [
       }
     });
 
+    // TinyASR Auto-Transcribe for Voice Cloning Sample (fills ref_transcript for NeuTTS Mini 1)
+    document.getElementById("btn-clone-transcribe")?.addEventListener("click", async () => {
+      const fileInput = document.getElementById("clone-file") as HTMLInputElement | null;
+      const statusEl = document.getElementById("clone-asr-status");
+      const outEl = document.getElementById("clone-ref-text") as HTMLInputElement | null;
+      const file = fileInput?.files?.[0];
+      if (!file) {
+        toast("Select a reference audio file first.");
+        return;
+      }
+      if (statusEl) statusEl.textContent = "Loading TinyASR WASM…";
+      try {
+        const { transcribeFileWithTinyASR } = await import("../lib/tinyasr");
+        const lang = (document.getElementById("clone-lang") as HTMLSelectElement | null)?.value || "auto";
+        const res = await transcribeFileWithTinyASR(file, {
+          lang,
+          onStatus: (m) => { if (statusEl) statusEl.textContent = m; },
+        });
+        if (outEl) outEl.value = res.text;
+        if (statusEl) statusEl.textContent = `Transcribed (${res.language}, ${(1 / Math.max(0.01, res.rtf)).toFixed(1)}× realtime).`;
+        toast("Reference transcript ready for NeuTTS Mini 1 cloning!");
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `TinyASR error: ${err instanceof Error ? err.message : "failed"}`;
+      }
+    });
+
+    // TinyASR Auto-Extract for AI Dubbing Source Clip
+    document.getElementById("btn-dub-transcribe")?.addEventListener("click", async () => {
+      const fileInput = document.getElementById("dub-file") as HTMLInputElement | null;
+      const statusEl = document.getElementById("dub-asr-status");
+      const outEl = document.getElementById("dub-script") as HTMLTextAreaElement | null;
+      const file = fileInput?.files?.[0];
+      if (!file) {
+        toast("Select a source audio/video clip first.");
+        return;
+      }
+      try {
+        const { transcribeFileWithTinyASR } = await import("../lib/tinyasr");
+        const res = await transcribeFileWithTinyASR(file, {
+          lang: "auto",
+          onStatus: (m) => { if (statusEl) statusEl.textContent = m; },
+        });
+        if (outEl) outEl.value = res.text;
+        if (statusEl) statusEl.textContent = `Detected ${res.language} · ${res.durationS.toFixed(1)}s extracted.`;
+        toast(`Extracted ${res.language} dubbing transcript!`);
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `TinyASR error: ${err instanceof Error ? err.message : "failed"}`;
+      }
+    });
+
+    // TinyASR On-Device File Transcription & Live Mic
+    let lastTinyResult: { language: string; durationS: number; words: Array<{ text: string; start: number; end: number }> } | null = null;
+    let tinyMicStop: (() => Promise<void>) | null = null;
+
+    document.getElementById("btn-tinyasr-file")?.addEventListener("click", async () => {
+      const fileInput = document.getElementById("stt-file") as HTMLInputElement | null;
+      const statusEl = document.getElementById("stt-asr-status");
+      const textEl = document.getElementById("stt-text") as HTMLTextAreaElement | null;
+      const langSel = (document.getElementById("stt-lang") as HTMLSelectElement | null)?.value || "auto";
+      const file = fileInput?.files?.[0];
+      if (!file) {
+        toast("Choose an audio or video file first.");
+        return;
+      }
+      try {
+        const { transcribeFileWithTinyASR } = await import("../lib/tinyasr");
+        const res = await transcribeFileWithTinyASR(file, {
+          lang: langSel,
+          onProgress: (pct) => { if (statusEl) statusEl.textContent = `Transcribing on-device… ${pct}%`; },
+          onStatus: (m) => { if (statusEl) statusEl.textContent = m; },
+        });
+        if (textEl) textEl.value = res.text;
+        lastTinyResult = { language: res.language, durationS: res.durationS, words: res.words };
+        if (statusEl) statusEl.textContent = `Done (${res.language}) · ${(1 / Math.max(0.01, res.rtf)).toFixed(1)}× faster than real time on-device.`;
+        toast(`Transcribed ${res.durationS.toFixed(1)}s via TinyASR WASM!`);
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `TinyASR error: ${err instanceof Error ? err.message : "failed"}`;
+      }
+    });
+
+    const tinyMicBtn = document.getElementById("btn-tinyasr-mic") as HTMLButtonElement | null;
+    tinyMicBtn?.addEventListener("click", async () => {
+      const statusEl = document.getElementById("stt-asr-status");
+      const textEl = document.getElementById("stt-text") as HTMLTextAreaElement | null;
+      const langSel = (document.getElementById("stt-lang") as HTMLSelectElement | null)?.value || "en";
+      if (tinyMicStop) {
+        await tinyMicStop();
+        tinyMicStop = null;
+        tinyMicBtn.textContent = "TinyASR Live Mic";
+        if (statusEl) statusEl.textContent = "TinyASR live mic stopped.";
+        return;
+      }
+      try {
+        const { startTinyASRLiveMic } = await import("../lib/tinyasr");
+        tinyMicBtn.textContent = "Stop TinyASR Mic";
+        const handle = await startTinyASRLiveMic({
+          lang: langSel,
+          onUpdate: (txt) => { if (textEl) textEl.value = txt; },
+          onStatus: (m) => { if (statusEl) statusEl.textContent = m; },
+        });
+        tinyMicStop = handle.stop;
+      } catch (err) {
+        tinyMicBtn.textContent = "TinyASR Live Mic";
+        if (statusEl) statusEl.textContent = `Mic error: ${err instanceof Error ? err.message : "permission denied"}`;
+      }
+    });
+
     document.getElementById("btn-save-transcript")?.addEventListener("click", async () => {
       try {
+        const langSel = (document.getElementById("stt-lang") as HTMLSelectElement | null)?.value || "en";
         await apiFetch("/api/transcriptions/", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             title: (document.getElementById("stt-title") as HTMLInputElement).value,
             text: (document.getElementById("stt-text") as HTMLTextAreaElement).value,
+            language: lastTinyResult?.language || (langSel === "auto" ? "en" : langSel),
+            duration_s: lastTinyResult?.durationS || 0,
+            model_used: lastTinyResult ? "tinyasr_zipformer_int4_wasm" : "browser_dictation",
+            segments: lastTinyResult?.words?.slice(0, 120) || [],
           }),
         });
         toast("Transcript archived in Django!");

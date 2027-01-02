@@ -5,15 +5,15 @@ A local-first AI voice studio web application inspired by [debpalash/VoiceStudio
 ## Architecture
 
 - **Frontend (`frontend/`)**: **Astro 5** static-first multi-page application with inlined CSS, frosted glassmorphism theme (dark obsidian & light glass toggle), GPU-composited parallax motion, glassy SVG icons, and WCAG AA/AAA accessibility.
-- **Audio DSP Engine (`rust-dsp/`)**: Zero-dependency **Rust** library compiled to `wasm32-unknown-unknown` (`29 KB` `.wasm`) performing waveform peak extraction, vocal mastering (EQ, soft-clip limiter, loudness normalization), feedback comb reverb, RMS dBFS metering, live formant vocal preview synthesis, and PCM16 WAV encoding right in the browser.
-- **Backend (`backend/`)**: Hardened **Django 6 + Django REST Framework** API serving:
-  - Voice library, **Instant Voice Cloning (IVC)** with consent check, and **Voice Design**
-  - Text-to-Speech generation with real 24 kHz PCM16 WAV synthesis & waveform peaks
+- **Audio DSP & ASR WASM (`rust-dsp/` + `tinyasr.wasm`)**:
+  - `ilevenlabs_dsp.wasm` (`30 KB`): Zero-dependency **Rust** (`wasm32-unknown-unknown`) DSP engine performing waveform peak extraction, vocal mastering, reverb, and RMS dBFS metering.
+  - `tinyasr.wasm` (`866 KB`, Apache 2.0 by [dkaraush/tinyasr](https://github.com/dkaraush/tinyasr)): On-device **INT4 Zipformer ASR + TinyLID + Silero VAD + TinyPar punctuation** across **75 languages** running 100% client-side in a dedicated Web Worker (auto-transcribes Voice Cloning samples for NeuTTS Mini 1, Dubbing clips, Live Mic, and Audio/Video files without uploading audio).
+- **Backend (`backend/`)**: Hardened **Django 6 + Django REST Framework** API with a **scalable multi-tier TTS orchestrator** serving:
+  - **NeuTTS Mini 1 Integration** ([neuphonic/neutts](https://github.com/neuphonic/neutts) & [neuphonic/neutts-mini-1](https://huggingface.co/spaces/neuphonic/neutts-mini-1)): Supports on-device `NeuTTSMini` Python runtime (when installed on Linux/macOS/Windows) or direct Space HTTP/SSE API with 24 kHz WAV output, 9 languages, 22 stock voices, and 3–20s zero-shot voice cloning (`sample_file` + `ref_transcript`)
+  - **39+ Neural Human Voices** (`edge-tts` across Male, Female, and Kids voices) with exact word-level timestamps (`word_timings`)
+  - **Scalable Synthesis Pipeline**: Thread-safe bounded SHA-256 audio cache (`SYNTHESIS_CACHE`), automatic sentence splitting & concurrent chunk synthesis, SSE streaming (`POST /api/generations/stream/`), and async worker pool (`async_mode=true` via `ThreadPoolExecutor`)
   - **OpenAI & VoiceStudio-compatible** `POST /api/v1/audio/speech`
-  - **AI Dubbing** multilingual timeline projects
-  - **Live Dictation & Transcription** archiving
-  - **Audiobook Composer** with runtime estimation
-  - **Sound Effects Generator** (procedural WAV foley & ambience)
+  - **AI Dubbing**, **Live Dictation & Transcription**, **Audiobook Composer**, and **Sound Effects Generator**
   - Optional bridge to a remote `debpalash/VoiceStudio` FastAPI GPU server with automatic fallback
 
 ## Quick Start

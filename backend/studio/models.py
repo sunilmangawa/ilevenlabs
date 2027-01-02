@@ -28,6 +28,7 @@ class VoiceProfile(models.Model):
     # Acoustic & DSP voice traits (used by both Rust WASM DSP and Python engine)
     pitch_hz = models.FloatField(default=155.0)
     neural_voice = models.CharField(max_length=80, default="en-US-AriaNeural")
+    neutts_voice = models.CharField(max_length=48, blank=True, default="Amelia")
     pitch_offset_hz = models.IntegerField(default=0)
     stability = models.FloatField(default=0.68)
     similarity = models.FloatField(default=0.80)
@@ -45,6 +46,7 @@ class VoiceProfile(models.Model):
     consent_verified = models.BooleanField(default=False)
     sample_duration_s = models.FloatField(default=0.0)
     sample_file = models.FileField(upload_to="voice_samples/", blank=True, null=True)
+    ref_transcript = models.TextField(max_length=1000, blank=True, default="")
     tags = models.JSONField(default=list, blank=True)
     uses_count = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -92,6 +94,8 @@ class GenerationJob(models.Model):
     latency_ms = models.PositiveIntegerField(default=0)
     audio_file = models.FileField(upload_to="generations/", blank=True, null=True)
     waveform_peaks = models.JSONField(default=list, blank=True)
+    word_timings = models.JSONField(default=list, blank=True)
+    progress = models.PositiveSmallIntegerField(default=100)
     error_message = models.CharField(max_length=280, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -182,19 +186,27 @@ class SoundEffect(models.Model):
 
 class EngineConfig(models.Model):
     ENGINE_CHOICES = [
-        ("auto", "Auto (Remote if configured, else Local DSP)"),
+        ("auto", "Auto (NeuTTS Mini 1 / Neural TTS + Smart Fallback)"),
+        ("neutts_mini", "NeuTTS Mini 1 (Local if installed, else HF Space)"),
+        ("neutts_space", "NeuTTS Mini 1 Space API (24kHz WAV + Cloning)"),
+        ("neutts_local", "NeuTTS Mini 1 On-Device (Python neutts)"),
+        ("neural_tts", "Neural TTS (37+ Male, Female & Kids Voices)"),
         ("local_dsp", "Local DSP Formant Engine (Offline-ready)"),
         ("remote_voicestudio", "Remote VoiceStudio Server (FastAPI)"),
         ("elevenlabs_compat", "ElevenLabs Compatible API"),
     ]
 
     active_engine = models.CharField(max_length=32, choices=ENGINE_CHOICES, default="auto")
+    neutts_space_url = models.CharField(
+        max_length=255, blank=True, default="https://neuphonic-neutts-mini-1.hf.space"
+    )
     remote_voicestudio_url = models.CharField(max_length=255, blank=True, default="")
     elevenlabs_base_url = models.CharField(
         max_length=255, blank=True, default="https://api.elevenlabs.io"
     )
     default_model = models.CharField(max_length=64, default="ileven_multilingual_v2")
     max_chars_per_request = models.PositiveIntegerField(default=5000)
+    cache_enabled = models.BooleanField(default=True)
     auto_fallback = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now=True)
 

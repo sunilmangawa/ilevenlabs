@@ -7,8 +7,11 @@ const endpoints = [
   { method: "GET", path: "/api/voices/", desc: "List built-in, cloned, and designed voice profiles." },
   { method: "POST", path: "/api/voices/clone/", desc: "Instant Voice Cloning (multipart audio + consent check)." },
   { method: "POST", path: "/api/voices/design/", desc: "Create a parametric voice profile from vocal sliders." },
-  { method: "POST", path: "/api/generations/", desc: "Synthesize speech WAV with waveform peaks & RMS telemetry." },
-  { method: "POST", path: "/api/v1/audio/speech", desc: "OpenAI & VoiceStudio-compatible direct WAV speech endpoint." },
+  { method: "POST", path: "/api/generations/", desc: "Synthesize speech (sync or async_mode=true) with word timings & cache." },
+  { method: "POST", path: "/api/generations/stream/", desc: "Server-Sent Events streaming TTS chunks across sentences." },
+  { method: "GET", path: "/api/tinyasr/catalog/", desc: "TinyASR INT4 Zipformer catalog across 75 languages + cache status." },
+  { method: "GET", path: "/api/tinyasr/models/<file>", desc: "Disk-cached proxy for TinyASR (.tzf.gz), Silero VAD & TinyLID models." },
+  { method: "POST", path: "/api/v1/audio/speech", desc: "OpenAI, VoiceStudio & NeuTTS-compatible WAV/MP3 speech endpoint." },
   { method: "POST", path: "/api/dubbing/", desc: "Create multilingual dubbing timelines & speaker tracks." },
   { method: "POST", path: "/api/sfx/", desc: "Synthesize procedural WAV foley and ambient sound effects." },
   { method: "PATCH", path: "/api/engine-config/", desc: "Switch between Local DSP and remote VoiceStudio FastAPI bridge." },
@@ -63,11 +66,18 @@ const endpoints = [
             <div class="field">
               <label for="cfg-engine">Active Engine</label>
               <select id="cfg-engine" class="select">
-                <option value="auto">Auto (Remote if set, else Local DSP)</option>
-                <option value="local_dsp">Local DSP Formant Engine</option>
+                <option value="auto">Auto (NeuTTS Mini 1 / Neural TTS + Smart Fallback)</option>
+                <option value="neutts_mini">NeuTTS Mini 1 (Local if installed, else HF Space)</option>
+                <option value="neutts_space">NeuTTS Mini 1 Space API (24kHz WAV + Cloning)</option>
+                <option value="neutts_local">NeuTTS Mini 1 On-Device (Python neutts)</option>
+                <option value="neural_tts">Neural TTS (37+ Male, Female &amp; Kids Voices)</option>
+                <option value="local_dsp">Local DSP Formant Engine (Offline)</option>
                 <option value="remote_voicestudio">Remote VoiceStudio Server</option>
-                <option value="elevenlabs_compat">ElevenLabs Compatible API</option>
               </select>
+            </div>
+            <div class="field">
+              <label for="cfg-neutts-url">NeuTTS Mini 1 Space URL</label>
+              <input id="cfg-neutts-url" class="input" type="url" placeholder="https://neuphonic-neutts-mini-1.hf.space" />
             </div>
             <div class="field">
               <label for="cfg-url">Remote VoiceStudio URL (optional)</label>
@@ -77,13 +87,18 @@ const endpoints = [
               <label for="cfg-model">Default Model</label>
               <select id="cfg-model" class="select">
                 <option value="ileven_multilingual_v2">Ileven Multilingual v2</option>
+                <option value="neutts_mini_1">NeuTTS Mini 1 (37M Edge / Space)</option>
                 <option value="ileven_flash_v2_5">Ileven Flash v2.5</option>
                 <option value="ileven_turbo_v2">Ileven Turbo v2</option>
               </select>
             </div>
             <div class="field" style="flex-direction:row; align-items:center; gap:10px;">
+              <input id="cfg-cache" type="checkbox" checked style="width:18px; height:18px;" />
+              <label for="cfg-cache" style="font-weight:500;">Enable SHA-256 synthesis cache</label>
+            </div>
+            <div class="field" style="flex-direction:row; align-items:center; gap:10px;">
               <input id="cfg-fallback" type="checkbox" checked style="width:18px; height:18px;" />
-              <label for="cfg-fallback" style="font-weight:500;">Auto-fallback to Local DSP if remote is unreachable</label>
+              <label for="cfg-fallback" style="font-weight:500;">Auto-fallback across tiers if an engine is unreachable</label>
             </div>
             <button class="btn btn--primary" type="submit" style="width:100%;">Save Engine Config</button>
           </form>
@@ -108,15 +123,18 @@ const endpoints = [
       try {
         const cfg = await fetch("/api/engine-config/").then((r) => r.json());
         (document.getElementById("cfg-engine") as HTMLSelectElement).value = cfg.active_engine;
+        (document.getElementById("cfg-neutts-url") as HTMLInputElement).value = cfg.neutts_space_url || "";
         (document.getElementById("cfg-url") as HTMLInputElement).value = cfg.remote_voicestudio_url || "";
         (document.getElementById("cfg-model") as HTMLSelectElement).value = cfg.default_model;
+        (document.getElementById("cfg-cache") as HTMLInputElement).checked = !!cfg.cache_enabled;
         (document.getElementById("cfg-fallback") as HTMLInputElement).checked = !!cfg.auto_fallback;
       } catch {}
       try {
         const h = await fetch("/api/health/").then((r) => r.json());
         const el = document.getElementById("live-stats");
         if (el && h.stats) {
-          el.innerHTML = `<strong>Live Stats</strong><br/>Voices: ${h.stats.voices} · Generations: ${h.stats.generations} · Dubbing: ${h.stats.dubbing_projects} · Audiobooks: ${h.stats.audiobooks} · SFX: ${h.stats.sound_effects}`;
+          const c = h.cache || { entries: 0, hits: 0 };
+          el.innerHTML = `<strong>Live Stats</strong><br/>Voices: ${h.stats.voices} · Generations: ${h.stats.generations} · NeuTTS Local: ${h.neutts_local_installed ? "Installed" : "Space/Cloud"}<br/>Cache: ${c.entries} items (${c.hits} hits)`;
         }
       } catch {}
     }
@@ -129,8 +147,10 @@ const endpoints = [
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             active_engine: (document.getElementById("cfg-engine") as HTMLSelectElement).value,
+            neutts_space_url: (document.getElementById("cfg-neutts-url") as HTMLInputElement).value,
             remote_voicestudio_url: (document.getElementById("cfg-url") as HTMLInputElement).value,
             default_model: (document.getElementById("cfg-model") as HTMLSelectElement).value,
+            cache_enabled: (document.getElementById("cfg-cache") as HTMLInputElement).checked,
             auto_fallback: (document.getElementById("cfg-fallback") as HTMLInputElement).checked,
           }),
         });

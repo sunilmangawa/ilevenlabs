@@ -3,6 +3,44 @@ from studio.models import AudiobookProject, DubbingProject, EngineConfig, VoiceP
 
 
 BUILTIN_VOICES = [
+    {
+        "id": "v_amelia_neutts",
+        "name": "Amelia (NeuTTS)",
+        "description": "Official NeuTTS Mini 1 flagship English female voice with crisp 24 kHz edge clarity.",
+        "category": "premade",
+        "language": "English",
+        "language_code": "en",
+        "accent": "American",
+        "gender": "female",
+        "age_group": "young",
+        "use_case": "narration",
+        "pitch_hz": 205.0,
+        "neural_voice": "en-US-AvaMultilingualNeural",
+        "neutts_voice": "Amelia",
+        "pitch_offset_hz": 0,
+        "color_hue": 272,
+        "tags": ["female", "neutts-mini-1", "edge-tts"],
+        "uses_count": 4450,
+    },
+    {
+        "id": "v_oscar_neutts",
+        "name": "Oscar (NeuTTS)",
+        "description": "Official NeuTTS Mini 1 flagship English male voice tuned for fast on-device synthesis.",
+        "category": "premade",
+        "language": "English",
+        "language_code": "en",
+        "accent": "American",
+        "gender": "male",
+        "age_group": "adult",
+        "use_case": "narration",
+        "pitch_hz": 118.0,
+        "neural_voice": "en-US-ChristopherNeural",
+        "neutts_voice": "Oscar",
+        "pitch_offset_hz": 0,
+        "color_hue": 218,
+        "tags": ["male", "neutts-mini-1", "edge-tts"],
+        "uses_count": 4320,
+    },
     # ==================== FEMALE VOICES ====================
     {
         "id": "v_aria_studio",
@@ -197,6 +235,7 @@ BUILTIN_VOICES = [
         "use_case": "wellness",
         "pitch_hz": 190.0,
         "neural_voice": "fr-FR-YvetteNeural",
+        "neutts_voice": "Camille",
         "pitch_offset_hz": 0,
         "color_hue": 295,
         "tags": ["female", "french", "velvet"],
@@ -215,6 +254,7 @@ BUILTIN_VOICES = [
         "use_case": "dubbing",
         "pitch_hz": 216.0,
         "neural_voice": "ja-JP-NanamiNeural",
+        "neutts_voice": "Haruka",
         "pitch_offset_hz": 0,
         "color_hue": 342,
         "tags": ["female", "japanese", "dubbing"],
@@ -233,6 +273,7 @@ BUILTIN_VOICES = [
         "use_case": "dubbing",
         "pitch_hz": 198.0,
         "neural_voice": "es-ES-ElviraNeural",
+        "neutts_voice": "Lucia",
         "pitch_offset_hz": 0,
         "color_hue": 14,
         "tags": ["female", "spanish", "clear"],
@@ -469,6 +510,7 @@ BUILTIN_VOICES = [
         "use_case": "broadcast",
         "pitch_hz": 126.0,
         "neural_voice": "es-ES-AlvaroNeural",
+        "neutts_voice": "Diego",
         "pitch_offset_hz": 0,
         "color_hue": 18,
         "tags": ["male", "spanish", "dubbing"],
@@ -487,6 +529,7 @@ BUILTIN_VOICES = [
         "use_case": "narration",
         "pitch_hz": 116.0,
         "neural_voice": "fr-FR-YvesNeural",
+        "neutts_voice": "Louis",
         "pitch_offset_hz": 0,
         "color_hue": 260,
         "tags": ["male", "french", "cinema"],
@@ -505,6 +548,7 @@ BUILTIN_VOICES = [
         "use_case": "agent",
         "pitch_hz": 136.0,
         "neural_voice": "ja-JP-KeitaNeural",
+        "neutts_voice": "Kenji",
         "pitch_offset_hz": 0,
         "color_hue": 152,
         "tags": ["male", "japanese", "agent"],
@@ -639,6 +683,7 @@ BUILTIN_VOICES = [
         "use_case": "kids",
         "pitch_hz": 258.0,
         "neural_voice": "zh-CN-YunxiaNeural",
+        "neutts_voice": "Wei",
         "pitch_offset_hz": 0,
         "color_hue": 48,
         "tags": ["kids", "boy", "mandarin", "cartoon"],
@@ -691,9 +736,12 @@ class Command(BaseCommand):
         # Remove obsolete soren id if present and replace cleanly with verified catalog
         created = 0
         for data in BUILTIN_VOICES:
+            defaults = dict(data)
+            if "neutts_voice" not in defaults:
+                defaults["neutts_voice"] = "Oscar" if defaults.get("gender") == "male" else "Amelia"
             _, was_created = VoiceProfile.objects.update_or_create(
                 id=data["id"],
-                defaults={**data, "is_builtin": True},
+                defaults={**defaults, "is_builtin": True},
             )
             if was_created:
                 created += 1

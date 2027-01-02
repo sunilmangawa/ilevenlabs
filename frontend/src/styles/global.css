@@ -867,6 +867,31 @@ input[type="range"] {
   opacity: 0.85;
 }
 
+.word-track {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 8px 0 10px;
+}
+
+.word-chip {
+  padding: 2px 7px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.word-chip:hover,
+.word-chip.is-active {
+  background: rgba(34, 211, 238, 0.22);
+  border-color: var(--accent-2);
+  color: var(--text);
+}
+
 .status-toast {
   position: fixed;
   bottom: 92px;
